@@ -7,6 +7,14 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Security — two build-tool dependencies updated
+
+`npm audit` reported `cross-spawn` (critical, command injection on Windows) and
+`minimatch` (low, a cache-key bypass). Both are used only by the build and test
+tooling, never shipped in the add-in, so nothing a user runs was exposed. The
+lockfile now resolves patched versions and `npm audit` reports no
+vulnerabilities. Contributors only; the add-in itself does not change.
+
 ### Fixed — the probe no longer says nothing was selected when only the host said so
 
 The probe checks whether inserting slides still works while a shape is selected.
