@@ -304,6 +304,11 @@ export const TRIAGED = {
     "NO EXPOSURE — whether a named `GeometricShapeType` preset resolves and draws. This add-in adds no shapes and names " +
     "no presets. Surfaced here only because it was retired from the sibling's `PENDING_QUESTIONS` into its committed " +
     "sheet, which moves the key rather than removing it.",
+  "question:group-members-report-geometry":
+    "NO EXPOSURE — whether the members of a group, read back through the API, report their own position and size. " +
+    "This add-in never groups shapes and never reads a shape's geometry; a merge copies slide parts wholesale. The " +
+    "sibling's own backlog says its `threw` answer is about the probe's ROUTE (a group read through the scratch slide) " +
+    "and not about the host's members, so it is not evidence for anything here either way.",
   "issue:6658":
     "RELEVANT — there is no supported way to narrow a manifest to some PLATFORMS, and Partner Center derives the " +
     "certified platform list from what the manifest declares. Not a runtime defect; a certification fact, and ours as " +

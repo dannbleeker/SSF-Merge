@@ -7,6 +7,13 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Sibling watch — one more finding triaged, no exposure
+
+`group-members-report-geometry` (a PowerChart probe about whether a group's
+members report their own geometry) now has a row in `TRIAGED` and a line in
+`docs/SIBLING.md`. It is no exposure: a merge never groups shapes or reads
+geometry through the API. This is what the weekly report in #205 was asking for.
+
 ### Security — two build-tool dependencies updated
 
 `npm audit` reported `cross-spawn` (critical, command injection on Windows) and
