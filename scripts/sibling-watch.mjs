@@ -365,6 +365,60 @@ export const TRIAGED = {
     "NO EXPOSURE — `Document.insertFileFromBase64()` strips web extension settings, WORD ON MAC. We call " +
     "`Presentation.insertSlidesFromBase64`, a different method on a different host, and store nothing in document " +
     "settings.",
+  // Triaged 2026-12-15 from the sibling's own one-line summaries and this repo's
+  // code. The office-js threads were NOT read: that repository is outside what
+  // this session could reach. Each row says what would reopen it.
+  "issue:7015":
+    "RELEVANT — on PowerPoint for the web, `context.sync()` never resolves or rejects after " +
+    "`exportAsBase64Presentation()` on large presentations (about 4MB and up). THAT IS OUR CALL ON OUR HOST: it is the " +
+    "subset route of `readTemplate`, which every 1.10 host takes to read the template block. The sibling never calls it, " +
+    "which is why it marked this no exposure. CONTAINED, not fixed: the batch is inside `withTimeout` at `BUDGET.file` " +
+    "(90s), so a hang becomes a failed template read whose error names the call ('exporting the template slides'), before a single " +
+    "slide is inserted — nothing half-done to clean up. Unmeasured: whether the threshold is the size of the whole deck " +
+    "or of the slides exported, and whether the host recovers for the next call after an abandoned one. The remedy, " +
+    "if a user reports it, is a fallback to the file route on that one timeout — `getFileAsync` reads by slices and " +
+    "`templateOffset` already makes the two routes one case — and it should be built on a probe answer from a deck " +
+    "over 4MB, not on this title.",
+  "issue:6891":
+    "RELEVANT, harmless by construction — `insertSlidesFromBase64` does not preserve the source theme or fonts when " +
+    "called from an add-in (closed; thread unread). We insert with `KeepSourceFormatting`, and unlike the sibling our " +
+    "merged runs use whatever the template used, theme fonts included. But the source IS the destination: both template " +
+    "routes read the user's own presentation, so a host that applied the destination theme would apply the same theme " +
+    "the template was drawn in. REOPEN if the thread shows explicit run-level formatting being dropped, or if a merge " +
+    "ever writes into a presentation other than the one its template came from.",
+  "issue:6740":
+    "RELEVANT — PowerPoint Online: `context.sync()` on read-only operations triggers autosave. The independent " +
+    "duplicate of office-js#6329, which is the row to read: same mechanism, same exposure (the read-only syncs of " +
+    "`deckSlideIds`), nothing separate to do.",
+  "issue:6414":
+    "RELEVANT, contained — Windows versus Mac performance discrepancy around `getItemOrNullObject` (closed; title only). " +
+    "`runTagsAt` queues one `slide.tags.getItemOrNullObject` per slide of the undo range in a single sync. A slow Mac " +
+    "answer lands in its `BUDGET.read` timeout and its catch, which `provenSweep` reads as no evidence — position alone, " +
+    "as before tags existed. No Mac has ever answered a probe sheet, so a Mac-specific slowness is unmeasured rather " +
+    "than ruled out.",
+  "issue:7049":
+    "RELEVANT as a support answer — on PowerPoint for the web, when one `context.sync()` changes several slides, only " +
+    "the last is redrawn (thread unread). A merge lands every slide in ONE `insertSlidesFromBase64`, and undo deletes " +
+    "its whole range in one sync, so both are that shape. Neither DECIDES anything from the canvas: the insert is " +
+    "judged by the deck delta and the undo by a re-count. A user who sees stale slides after either is in the same " +
+    "place as office-js#6498 — the deck is right, the view is behind.",
+  "issue:6237":
+    "NO EXPOSURE — loading the tags of a DATE PLACEHOLDER throws `InvalidParam passed to GetItem(id)` on the web. Every " +
+    "tag this add-in reads is a SLIDE tag (`runTagsAt`); it never reads a shape's tags, placeholder or otherwise. Were " +
+    "the class to reach slide tags, the read is the one already contained for office-js#6948.",
+  "issue:6195":
+    "NO EXPOSURE — `Table.mergeCells` and `TableCell.resize` behave unlike the documentation. No table is created or " +
+    "changed through the API here; a template's table is copied with its slide and its cell text merged in the package.",
+  "issue:6129":
+    "NO EXPOSURE — TextRuns inside PowerPoint table cells are read-only through the API. Table cell text is merged in " +
+    "the package, at the run level, before the insert; the API is never asked to write it.",
+  "issue:6906":
+    "NO EXPOSURE — `Shape.textFrame` throws for table shapes, and table cell text cannot be reached. Nothing here reads " +
+    "or writes a `textFrame` on a user's shape; the product adds no text box at all.",
+  "issue:7040":
+    "NO EXPOSURE — `presentation.customXmlParts` omits parts not referenced from `p:custDataLst`, such as SharePoint " +
+    "document properties. This add-in reads and writes no custom XML part; its metadata is slide tags in " +
+    "`ppt/tags/tagN.xml`, related from the slide's own `custDataLst`, and read back by `runTagsAt`.",
 };
 
 /**
