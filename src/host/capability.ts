@@ -126,7 +126,34 @@ export interface SourceChoice {
   detail: string;
 }
 
-export function chooseDeckSource(supports: Supports): SourceChoice {
+/**
+ * What this pane has already learned about the routes, for the rest of its life.
+ *
+ * One fact so far: the subset export HUNG once (office-js#7015). Without it,
+ * every read on an affected deck pays the whole `BUDGET.file` before falling
+ * back — once to read the block, again for the merge, again for every merge
+ * after that — and a 90-second pause that is certain to end the same way is a
+ * defect, not caution.
+ *
+ * It holds a ROUTE, never a value, and only for as long as the pane is open:
+ * nothing persists it, so a reload or another deck asks the export afresh. The
+ * cost of being wrong is the file route on a deck that has since shrunk —
+ * slower, and the same answer — which is why nothing ever clears it early.
+ */
+export interface RouteMemory {
+  /** The export's budget when it last ran out, in ms. */
+  exportHungAfterMs?: number;
+}
+
+export function chooseDeckSource(supports: Supports, memory: RouteMemory = {}): SourceChoice {
+  if (supports("1.10") && memory.exportHungAfterMs !== undefined) {
+    return {
+      source: "file",
+      detail:
+        "getFileAsync, returning the whole deck, because exportAsBase64Presentation did not answer within " +
+        `${memory.exportHungAfterMs}ms earlier in this session (office-js#7015) and is not asked again until the pane reloads`,
+    };
+  }
   if (supports("1.10")) {
     return { source: "subset", detail: "exportAsBase64Presentation on just the template slides (PowerPointApi 1.10)" };
   }
@@ -158,9 +185,11 @@ export function chooseDeckSource(supports: Supports): SourceChoice {
  * the 4MB is the deck or the export, and whether the web host serves
  * `getFileAsync` while an abandoned batch is still outstanding.
  */
-export function afterExportFailed(err: unknown): SourceChoice | undefined {
+export function afterExportFailed(err: unknown): (SourceChoice & { remember: RouteMemory }) | undefined {
   if (!(err instanceof Timeout)) return undefined;
   return {
+    // What every later read in this pane should know. See `RouteMemory`.
+    remember: { exportHungAfterMs: err.ms },
     source: "file",
     detail:
       "getFileAsync, returning the whole deck, because exportAsBase64Presentation did not answer " +
@@ -351,6 +380,8 @@ export function environmentLine(o: {
   host?: string;
   officeVersion?: string;
   supports: Supports;
+  /** So `deckSource` names the route THIS run will take, not the one the host's version alone would pick. */
+  memory?: RouteMemory;
 }): Environment {
   return {
     // "unknown" rather than an empty string: a blank in a run log reads as a
@@ -362,7 +393,7 @@ export function environmentLine(o: {
     sets: KNOWN_SETS.filter((v) => o.supports(v)),
     floor: API_FLOOR,
     clearsFloor: checkFloor(o.supports).ok,
-    deckSource: chooseDeckSource(o.supports).source,
+    deckSource: chooseDeckSource(o.supports, o.memory).source,
     canSelect: canSelectSlides(o.supports),
   };
 }

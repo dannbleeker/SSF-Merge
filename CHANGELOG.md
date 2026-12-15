@@ -13,8 +13,9 @@ On PowerPoint for the web, reading the template slides could hang on a large
 presentation (around 4 MB and up, reported upstream as office-js#7015), and the
 add-in would give up after 90 seconds and stop there. It now reads the whole
 file instead when that happens, so the merge carries on — a longer wait, but
-the same result. Any other reason PowerPoint gives for refusing the slides is
-still shown as it was.
+the same result. The wait happens once: for as long as the pane stays open,
+later reads go straight to the whole file. Any other reason PowerPoint gives
+for refusing the slides is still shown as it was.
 
 ### Sibling watch — one more finding triaged, no exposure
 

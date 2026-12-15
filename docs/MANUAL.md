@@ -1033,6 +1033,11 @@ every older PowerPoint does anyway. The template and the merge come out the
 same; the only difference is the wait. If reading the slides takes about a
 minute and a half on a big deck and then carries on, this is why.
 
+You pay that wait once. For as long as the pane stays open, every later read —
+the merge itself included — goes straight to the whole file. Close and reopen
+the pane to try the faster read again, for instance after making the deck
+smaller.
+
 The last of those is worth knowing about, because it is the one that changes
 what a button does rather than whether it is there. Below 1.3 the undo cannot
 ask a slide whether this merge made it. The first press falls back to what it

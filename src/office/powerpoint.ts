@@ -32,6 +32,7 @@ import {
   environmentLine,
   templateOffset,
   type DeckSource,
+  type RouteMemory,
   type Environment,
   type SelectedBlock,
   type Supports,
@@ -116,6 +117,7 @@ export function hostEnvironment(): Environment {
     ),
     ...((v) => (v ? { officeVersion: v } : {}))(read(() => Office.context.diagnostics?.version)),
     supports: hostSupports,
+    memory: routeMemory,
   });
 }
 
@@ -249,8 +251,11 @@ export interface TemplateBytes {
  * it exports with. The whole-deck route needs no ids: the block is still
  * wherever it was, which is what `templateOffset` carries.
  */
+/** What this pane has learned about the template routes. See `RouteMemory`. */
+let routeMemory: RouteMemory = {};
+
 export async function readTemplate(block: { from: number; to: number }): Promise<TemplateBytes> {
-  const choice = chooseDeckSource(hostSupports);
+  const choice = chooseDeckSource(hostSupports, routeMemory);
   const offset = templateOffset(choice.source, block.from - 1);
   if (choice.source === "subset") {
     // Paged and positional, never one big collection load. See `deckSlideIds`.
@@ -277,6 +282,7 @@ export async function readTemplate(block: { from: number; to: number }): Promise
       // on it. Anything but a hang is rethrown untouched.
       const instead = afterExportFailed(e);
       if (!instead) throw e;
+      routeMemory = instead.remember;
       trace("host", "template read falls back to the whole file", { from: choice.source, to: instead.source });
       const whole = await withTimeout(readDeckThroughFileApi(), BUDGET.file, "reading the presentation's bytes");
       return {

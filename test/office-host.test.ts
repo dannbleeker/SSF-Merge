@@ -148,6 +148,35 @@ describe("what an insert and an undo say when the host misbehaves", () => {
       expect(lines).toContain("template read falls back to the whole file");
     });
 
+    it("waits for the export ONCE per pane, then goes straight to the file", async () => {
+      vi.useFakeTimers();
+      const { fake, module, trace } = await host({
+        slides: ["s1", "s2", "s3", "s4", "s5"],
+        exportHangs: true,
+        fileBytes: [0x50, 0x4b],
+      });
+      trace.beginRun();
+      const first = module.readTemplate({ from: 3, to: 4 });
+      await vi.advanceTimersByTimeAsync(90000);
+      await first;
+      trace.beginRun();
+      // One tick, no budget: a second read that asked the export again is
+      // still waiting on it here, which is the defect, so it is asserted by
+      // name rather than left to surface as a test timeout.
+      let second: Awaited<ReturnType<typeof module.readTemplate>> | undefined;
+      void module.readTemplate({ from: 2, to: 3 }).then((r) => (second = r));
+      await vi.advanceTimersByTimeAsync(1);
+      if (!second) throw new Error("the second read asked the export again and is waiting on it");
+      expect(second.source).toBe("file");
+      expect(second.offset).toBe(1);
+      expect(second.detail).toContain("earlier in this session");
+      expect(fake.fileReads).toBe(2);
+      expect(trace.traceText(), "the second run never issued the export").not.toContain(
+        "exporting the template slides",
+      );
+      expect(module.hostEnvironment().deckSource, "and the run record says which route it took").toBe("file");
+    });
+
     it("does not read the file when the export ANSWERED, even with a refusal", async () => {
       // Slides 4 to 6 of a three-slide deck: `blockIds` refuses inside the
       // export batch. That is an answer, and it must reach the pane as one.
