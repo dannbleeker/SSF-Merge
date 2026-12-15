@@ -1,4 +1,5 @@
 import { slideRange } from "../core/phrase.js";
+import { Timeout } from "./timeout.js";
 /**
  * What this host can do, decided away from the host.
  *
@@ -130,6 +131,41 @@ export function chooseDeckSource(supports: Supports): SourceChoice {
     return { source: "subset", detail: "exportAsBase64Presentation on just the template slides (PowerPointApi 1.10)" };
   }
   return { source: "file", detail: "getFileAsync, which every host has, returning the whole deck" };
+}
+
+/**
+ * What to read instead when the subset export did not answer — or nothing.
+ *
+ * office-js#7015: on PowerPoint for the web, `context.sync()` never settles
+ * after `exportAsBase64Presentation()` on decks of about 4MB and up. That call
+ * is the template read on every 1.10 host, so on a big enough deck the block
+ * could not be read at all: the batch hung until `BUDGET.file` gave up, and
+ * the pane said so and stopped.
+ *
+ * The file route reads the same presentation through `getFileAsync`, a Common
+ * API call on a different channel, slice by slice — and `templateOffset`
+ * already makes the two routes one case. So a TIMEOUT, and only a timeout,
+ * moves the read there.
+ *
+ * Narrow on purpose. Anything that RAISED is an answer: a refused id, an
+ * export the host declined, a sentence from `blockIds`. Retrying those down
+ * another route would put the same slides through a second path that has no
+ * reason to agree, and hide the first one's reason behind whatever the second
+ * says. A hang says nothing at all, which is the one case where asking
+ * somewhere else loses nothing.
+ *
+ * Unmeasured, and the detail says so rather than the code pretending: whether
+ * the 4MB is the deck or the export, and whether the web host serves
+ * `getFileAsync` while an abandoned batch is still outstanding.
+ */
+export function afterExportFailed(err: unknown): SourceChoice | undefined {
+  if (!(err instanceof Timeout)) return undefined;
+  return {
+    source: "file",
+    detail:
+      "getFileAsync, returning the whole deck, because exportAsBase64Presentation did not answer " +
+      `within ${err.ms}ms (office-js#7015)`,
+  };
 }
 
 /**

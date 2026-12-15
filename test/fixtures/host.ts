@@ -34,10 +34,20 @@ export interface FakeOptions {
   onInsert?: (base64: string, options: unknown) => void;
   /** What an export answers. */
   exportBytes?: string;
+  /**
+   * office-js#7015: the batch holding an export never settles. Its `sync()`
+   * neither resolves nor rejects, which is what the issue reports and what
+   * only a budget can end.
+   */
+  exportHangs?: boolean;
+  /** What `getFileAsync` hands back, as the bytes of one slice. Absent: the host refuses the file. */
+  fileBytes?: number[];
 }
 
 export interface FakeHost {
   slides: string[];
+  /** How many times `getFileAsync` was asked. */
+  fileReads: number;
   syncs: number;
   inserted: { base64: string; options: unknown }[];
   deleted: number[];
@@ -46,6 +56,7 @@ export interface FakeHost {
 export function installFakeHost(options: FakeOptions = {}): FakeHost {
   const state: FakeHost = {
     slides: [...(options.slides ?? ["s1", "s2", "s3"])],
+    fileReads: 0,
     syncs: 0,
     inserted: [],
     deleted: [],
@@ -56,7 +67,26 @@ export function installFakeHost(options: FakeOptions = {}): FakeHost {
   (globalThis as any).Office = {
     context: {
       requirements: { isSetSupported: (_name: string, version: string) => sets.includes(version) },
-      document: { url: "fake.pptx" },
+      document: {
+        url: "fake.pptx",
+        getFileAsync: (_type: unknown, _opts: unknown, done: (res: unknown) => void) => {
+          state.fileReads++;
+          if (!options.fileBytes) {
+            done({ status: "failed", error: { message: "the fake host has no file to give" } });
+            return;
+          }
+          const data = options.fileBytes;
+          done({
+            status: "succeeded",
+            value: {
+              sliceCount: 1,
+              getSliceAsync: (_i: number, back: (slice: unknown) => void) =>
+                back({ status: "succeeded", value: { data } }),
+              closeAsync: () => undefined,
+            },
+          });
+        },
+      },
       platform: "OfficeOnline",
       diagnostics: { version: "16.0.fake", host: "PowerPoint" },
     },
@@ -71,9 +101,11 @@ export function installFakeHost(options: FakeOptions = {}): FakeHost {
       // read-before-sync answer `undefined` the way the host does.
       const pending: (() => void)[] = [];
       const removals = new Set<number>();
+      let hangs = false;
       const context: any = {
         sync: async () => {
           state.syncs++;
+          if (hangs) await new Promise<never>(() => undefined);
           if (syncMs > 0) await new Promise((resolve) => setTimeout(resolve, syncMs));
           for (const settle of pending.splice(0)) settle();
           // Highest index first, so removing one cannot shift another.
@@ -111,6 +143,7 @@ export function installFakeHost(options: FakeOptions = {}): FakeHost {
             },
             exportAsBase64Presentation: (): { value?: string } => {
               const box: { value?: string } = {};
+              if (options.exportHangs) hangs = true;
               pending.push(() => (box.value = options.exportBytes ?? "EXPORTED"));
               return box;
             },

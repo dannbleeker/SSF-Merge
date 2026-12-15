@@ -1026,6 +1026,13 @@ file (1.10), the **Use the slides I have selected** shortcut (1.5), and the
 slide tags the undo reads to tell its own slides from yours (1.3). Typing the
 two slide numbers works everywhere.
 
+On PowerPoint for the web, reading just the template slides can stop answering
+on a large presentation — around 4 MB and up, by one public report. After 90
+seconds SSF Merge stops waiting and reads the whole file instead, which is what
+every older PowerPoint does anyway. The template and the merge come out the
+same; the only difference is the wait. If reading the slides takes about a
+minute and a half on a big deck and then carries on, this is why.
+
 The last of those is worth knowing about, because it is the one that changes
 what a button does rather than whether it is there. Below 1.3 the undo cannot
 ask a slide whether this merge made it. The first press falls back to what it
