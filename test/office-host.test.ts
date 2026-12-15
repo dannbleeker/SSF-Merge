@@ -121,6 +121,51 @@ describe("what an insert and an undo say when the host misbehaves", () => {
     expect(line.officeVersion).toBe("unknown");
   });
 
+  describe("a template export that never answers (office-js#7015)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("reads the whole file instead, with the block where the deck has it", async () => {
+      vi.useFakeTimers();
+      const { fake, module, trace } = await host({
+        slides: ["s1", "s2", "s3", "s4", "s5"],
+        exportHangs: true,
+        // "PK" — what the start of a real package's bytes would be.
+        fileBytes: [0x50, 0x4b],
+      });
+      trace.beginRun();
+      const pending = module.readTemplate({ from: 3, to: 4 });
+      await vi.advanceTimersByTimeAsync(90000);
+      const got = await pending;
+      expect(got.source).toBe("file");
+      expect(got.base64).toBe(btoa("PK"));
+      expect(got.offset, "slide 3 is index 2 of the WHOLE deck, not 0 of a subset").toBe(2);
+      expect(got.detail).toContain("office-js#7015");
+      expect(fake.fileReads).toBe(1);
+      const lines = trace.traceText();
+      expect(lines).toMatch(/gave up waiting.*exporting the template slides/);
+      expect(lines).toContain("template read falls back to the whole file");
+    });
+
+    it("does not read the file when the export ANSWERED, even with a refusal", async () => {
+      // Slides 4 to 6 of a three-slide deck: `blockIds` refuses inside the
+      // export batch. That is an answer, and it must reach the pane as one.
+      const { fake, module } = await host({ exportHangs: true, fileBytes: [0x50, 0x4b] });
+      await expect(module.readTemplate({ from: 4, to: 6 })).rejects.toThrow(/listed 3 slide/);
+      expect(fake.fileReads).toBe(0);
+    });
+
+    it("still says what went wrong when the file read is refused as well", async () => {
+      vi.useFakeTimers();
+      const { module } = await host({ exportHangs: true });
+      const pending = module.readTemplate({ from: 1, to: 2 });
+      const settled = expect(pending).rejects.toThrow(/no file to give/);
+      await vi.advanceTimersByTimeAsync(90000);
+      await settled;
+    });
+  });
+
   it("bounds what the host said, so a failed insert cannot put the deck on screen", async () => {
     // Office echoes an argument back through `debugInfo`, and the argument to
     // `insertSlidesFromBase64` is the ENTIRE merged deck as base64. Uncapped,

@@ -23,6 +23,7 @@
  *   comes back.
  */
 import {
+  afterExportFailed,
   blockFromSelection,
   blockIds,
   canSelectSlides,
@@ -40,6 +41,7 @@ import { provenSweep, sweepPlan } from "../host/undo.js";
 import { BUDGET, withTimeout } from "../host/timeout.js";
 import { readable } from "../host/errors.js";
 import { TAG_RUN } from "../core/pptx/tags.js";
+import { trace } from "../core/trace.js";
 import { slideRange } from "../core/phrase.js";
 
 /**
@@ -253,21 +255,37 @@ export async function readTemplate(block: { from: number; to: number }): Promise
   if (choice.source === "subset") {
     // Paged and positional, never one big collection load. See `deckSlideIds`.
     const deckIds = await deckSlideIds();
-    const base64 = await withTimeout(
-      PowerPoint.run(async (context) => {
-        const slides = context.presentation.slides;
-        const chosen = blockIds(deckIds, block.from, block.to);
-        // Thrown rather than returned: this is a call, and the decision it
-        // reports on was made in `src/host` where the suite can check it. The
-        // message is already a sentence the pane shows as it stands.
-        if (!chosen.ok) throw new Error(chosen.why);
-        const bytes = slides.exportAsBase64Presentation(chosen.ids);
-        await context.sync();
-        return bytes.value;
-      }),
-      BUDGET.file,
-      "exporting the template slides",
-    );
+    let base64: string;
+    try {
+      base64 = await withTimeout(
+        PowerPoint.run(async (context) => {
+          const slides = context.presentation.slides;
+          const chosen = blockIds(deckIds, block.from, block.to);
+          // Thrown rather than returned: this is a call, and the decision it
+          // reports on was made in `src/host` where the suite can check it. The
+          // message is already a sentence the pane shows as it stands.
+          if (!chosen.ok) throw new Error(chosen.why);
+          const bytes = slides.exportAsBase64Presentation(chosen.ids);
+          await context.sync();
+          return bytes.value;
+        }),
+        BUDGET.file,
+        "exporting the template slides",
+      );
+    } catch (e) {
+      // office-js#7015. The decision is `afterExportFailed`'s; this only acts
+      // on it. Anything but a hang is rethrown untouched.
+      const instead = afterExportFailed(e);
+      if (!instead) throw e;
+      trace("host", "template read falls back to the whole file", { from: choice.source, to: instead.source });
+      const whole = await withTimeout(readDeckThroughFileApi(), BUDGET.file, "reading the presentation's bytes");
+      return {
+        base64: whole,
+        offset: templateOffset(instead.source, block.from - 1),
+        source: instead.source,
+        detail: instead.detail,
+      };
+    }
     return { base64, offset, source: choice.source, detail: choice.detail };
   }
   const base64 = await withTimeout(readDeckThroughFileApi(), BUDGET.file, "reading the presentation's bytes");

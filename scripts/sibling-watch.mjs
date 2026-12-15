@@ -372,13 +372,11 @@ export const TRIAGED = {
     "RELEVANT — on PowerPoint for the web, `context.sync()` never resolves or rejects after " +
     "`exportAsBase64Presentation()` on large presentations (about 4MB and up). THAT IS OUR CALL ON OUR HOST: it is the " +
     "subset route of `readTemplate`, which every 1.10 host takes to read the template block. The sibling never calls it, " +
-    "which is why it marked this no exposure. CONTAINED, not fixed: the batch is inside `withTimeout` at `BUDGET.file` " +
-    "(90s), so a hang becomes a failed template read whose error names the call ('exporting the template slides'), before a single " +
-    "slide is inserted — nothing half-done to clean up. Unmeasured: whether the threshold is the size of the whole deck " +
-    "or of the slides exported, and whether the host recovers for the next call after an abandoned one. The remedy, " +
-    "if a user reports it, is a fallback to the file route on that one timeout — `getFileAsync` reads by slices and " +
-    "`templateOffset` already makes the two routes one case — and it should be built on a probe answer from a deck " +
-    "over 4MB, not on this title.",
+    "which is why it marked this no exposure. FALLBACK BUILT 2026-12-15: when the export batch runs out of `BUDGET.file`, " +
+    "`afterExportFailed` moves the read to the file route — `getFileAsync`, the whole deck, `templateOffset` placing the " +
+    "block — on a Timeout ONLY, since anything that raised is an answer. Built on the issue's report, not a measurement: " +
+    "whether the threshold is the deck or the export, and whether the web serves `getFileAsync` while an abandoned batch " +
+    "is outstanding, are unmeasured. A probe arm on a deck over 4MB would settle both.",
   "issue:6891":
     "RELEVANT, harmless by construction — `insertSlidesFromBase64` does not preserve the source theme or fonts when " +
     "called from an add-in (closed; thread unread). We insert with `KeepSourceFormatting`, and unlike the sibling our " +

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   API_FLOOR,
+  afterExportFailed,
   KNOWN_SETS,
   blockFromSelection,
   blockIds,
@@ -12,6 +13,7 @@ import {
   environmentLine,
   templateOffset,
 } from "../src/host/capability.js";
+import { Timeout } from "../src/host/timeout.js";
 
 /** A host that supports every version up to and including `top`. */
 function upTo(top: string) {
@@ -108,6 +110,40 @@ describe("where the template's bytes come from", () => {
   it("names the call it chose, because a route nobody can see is a route nobody can debug", () => {
     expect(chooseDeckSource(upTo("1.10")).detail).toContain("exportAsBase64Presentation");
     expect(chooseDeckSource(upTo("1.3")).detail).toContain("getFileAsync");
+  });
+});
+
+describe("what to read when the subset export does not answer (office-js#7015)", () => {
+  it("moves a HANG to the whole-file read, and says why", () => {
+    const instead = afterExportFailed(new Timeout("exporting the template slides", 90000));
+    expect(instead?.source).toBe("file");
+    expect(instead?.detail).toContain("getFileAsync");
+    expect(instead?.detail).toContain("90000ms");
+    expect(instead?.detail).toContain("office-js#7015");
+  });
+
+  it("leaves every ANSWER alone — a raise is the host saying something, and a second route would hide it", () => {
+    // The refusal `blockIds` produces is thrown as a plain Error from inside the
+    // export batch. Rerouting it would read the whole deck and merge from
+    // slides the user was just told could not be named.
+    const refusals: unknown[] = [
+      new Error("PowerPoint would not name every slide between 2 and 4."),
+      new Error("InvalidArgument"),
+      // Shaped like a Timeout and named like one, but not one: the decision is
+      // by class, so a host error whose text happens to say "Timeout" stays an
+      // answer.
+      Object.assign(new Error("gave up waiting for: x (after 1ms)"), { name: "Timeout", ms: 1 }),
+      "a string",
+      undefined,
+    ];
+    for (const e of refusals) expect(afterExportFailed(e), String(e)).toBeUndefined();
+  });
+
+  it("puts the block where the WHOLE deck has it, not at the front", () => {
+    // The fallback reads the user's entire presentation, so the subset route's
+    // offset of zero would clone the deck's first slides instead of the block.
+    const instead = afterExportFailed(new Timeout("exporting the template slides", 1));
+    expect(instead && templateOffset(instead.source, 6)).toBe(6);
   });
 });
 
