@@ -139,6 +139,28 @@ describe("what to read when the subset export does not answer (office-js#7015)",
     for (const e of refusals) expect(afterExportFailed(e), String(e)).toBeUndefined();
   });
 
+  it("remembers the hang as a route for the rest of the pane, so the next read does not wait again", () => {
+    const instead = afterExportFailed(new Timeout("exporting the template slides", 90000));
+    expect(instead?.remember).toEqual({ exportHungAfterMs: 90000 });
+    const next = chooseDeckSource(upTo("1.10"), instead?.remember);
+    expect(next.source).toBe("file");
+    // A route from memory must say so, or the run record names a call the
+    // host was never asked this time.
+    expect(next.detail).toContain("earlier in this session");
+    expect(next.detail).toContain("office-js#7015");
+  });
+
+  it("asks the export when nothing has hung, and an older host was never going to ask it", () => {
+    expect(chooseDeckSource(upTo("1.10"), {}).source).toBe("subset");
+    expect(chooseDeckSource(upTo("1.9"), { exportHungAfterMs: 1 }).detail).not.toContain("earlier in this session");
+  });
+
+  it("names the route a run will TAKE in the run record, not the one the version alone picks", () => {
+    const line = environmentLine({ supports: upTo("1.10"), memory: { exportHungAfterMs: 90000 } });
+    expect(line.deckSource).toBe("file");
+    expect(environmentLine({ supports: upTo("1.10") }).deckSource).toBe("subset");
+  });
+
   it("puts the block where the WHOLE deck has it, not at the front", () => {
     // The fallback reads the user's entire presentation, so the subset route's
     // offset of zero would clone the deck's first slides instead of the block.
