@@ -82,9 +82,7 @@ describe("mergeParagraph", () => {
     const { doc, p } = paragraph("Hello {{Name", "}}!");
     const before = elements(p, A_NS, "rPr").map((r) => serializeXml(r as unknown as Document));
     mergeParagraph(p, () => "Grace");
-    const after = elements(doc.documentElement as unknown as Element, A_NS, "rPr").map((r) =>
-      serializeXml(r as unknown as Document),
-    );
+    const after = elements(doc.documentElement, A_NS, "rPr").map((r) => serializeXml(r as unknown as Document));
     expect(after).toEqual(before);
   });
 
