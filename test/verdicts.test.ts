@@ -334,7 +334,7 @@ describe("whether the export drops parts the file route keeps", () => {
     expect(sheets.length, "no sheets to read at all").toBeGreaterThan(0);
 
     const answered = sheets
-      .map((s) => exportPartsVerdict((s.exportParts ?? {}) as Parameters<typeof exportPartsVerdict>[0]))
+      .map((s) => exportPartsVerdict(s.exportParts ?? {}))
       .filter((v) => v.verdict === "yes" || v.verdict === "no");
     if (answered.length === 0) return; // Nothing has answered it; the docs may ask.
 
