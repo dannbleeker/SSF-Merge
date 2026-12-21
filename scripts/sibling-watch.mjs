@@ -418,6 +418,13 @@ export const TRIAGED = {
     "NO EXPOSURE — `presentation.customXmlParts` omits parts not referenced from `p:custDataLst`, such as SharePoint " +
     "document properties. This add-in reads and writes no custom XML part; its metadata is slide tags in " +
     "`ppt/tags/tagN.xml`, related from the slide's own `custDataLst`, and read back by `runTagsAt`.",
+  "issue:7098":
+    "NO EXPOSURE — `setSelectedShapes` hangs on the web when the selection moves to another shape. This add-in never " +
+    "calls `setSelectedShapes`, in the pane or the probe; it only READS the selection (`getSelectedSlides`, and the " +
+    "probe's `getSelectedShapes`), which is the same line office-js#3083 and #3698 are held to.",
+  "issue:7111":
+    'NO EXPOSURE — `setSelectedSlides()` leaves `context.sync()` pending on the web ("SlideType is none"). The sibling ' +
+    "calls it and bounds it; this add-in never calls `setSelectedSlides` and moves no selection, as for office-js#3552.",
 };
 
 /**
