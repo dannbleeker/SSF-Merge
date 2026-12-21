@@ -7,6 +7,13 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Sibling watch — two more findings triaged, no exposure
+
+office-js#7098 (`setSelectedShapes` hangs on the web) and #7111
+(`setSelectedSlides` leaves its sync pending on the web) now have rows in
+`TRIAGED` and a line in `docs/SIBLING.md`. Neither reaches this add-in: it only
+reads the selection and never moves it.
+
 ### Fixed — a large presentation on the web can still be read as a template
 
 On PowerPoint for the web, reading the template slides could hang on a large
