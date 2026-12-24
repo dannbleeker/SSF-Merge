@@ -18,6 +18,7 @@ import {
 import { inspectBlock, runMerge, undoMerge, type MergeOutcome } from "../office/merge.js";
 import { nextSweepOffer } from "../host/undo.js";
 import { readable } from "../host/errors.js";
+import { BUDGET } from "../host/timeout.js";
 import { clearCrumb, dropCrumb, readCrumb } from "./crumb.js";
 import { blockDrafted, blockMoved, dataChanged } from "./transitions.js";
 import type { EmptyPolicy } from "../core/merge/resolve.js";
@@ -53,35 +54,6 @@ function root(): HTMLElement {
   return node;
 }
 
-/**
- * Redraw, keeping the caret where the user left it.
- *
- * `render` empties the root and builds fresh elements, so every draw destroys
- * whatever was focused. That is invisible when a draw follows a click and
- * ruinous when it follows a keystroke: the pane redraws on every character, so
- * without this the caret jumps to the end of the box after each one and
- * "4|6" typed into becomes 4569 instead of 4596. The paste box is worse, because
- * an edit in the middle of a pasted table scatters the rest of the line to the
- * end — and `readPastedTable` then merges the corrupted text.
- *
- * It applies to draws the user did NOT cause, too. The deck count resolves a
- * second or two after the pane opens and redraws; before this, that redraw
- * blanked the focus and swallowed the next digit typed, leaving the box holding
- * what looked like a dropped keystroke.
- */
-/**
- * The attributes that say a control is the SAME control after a redraw.
- *
- * Deliberately not `data-back` or `data-forward`: those change the step, so
- * the element with that attribute on the screen afterwards is a different link
- * pointing somewhere else, and focusing it would be a guess rather than a
- * restore.
- *
- * `data-action` covers the primary, the two disclosures, the undo button and
- * the selection shortcut. The primary's value is the STEP, so it restores when
- * the press did not advance — "Preview the first row" becoming "Remove the
- * preview" — and matches nothing when it did, which is the honest answer.
- */
 /**
  * How many presses that prove NOTHING the pane will go on offering.
  *
@@ -122,6 +94,19 @@ function placeholderRunId(kind: "pending" | "recovered"): string {
   return `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * The attributes that say a control is the SAME control after a redraw.
+ *
+ * Deliberately not `data-back` or `data-forward`: those change the step, so
+ * the element with that attribute on the screen afterwards is a different link
+ * pointing somewhere else, and focusing it would be a guess rather than a
+ * restore.
+ *
+ * `data-action` covers the primary, the two disclosures, the undo button and
+ * the selection shortcut. The primary's value is the STEP, so it restores when
+ * the press did not advance — "Preview the first row" becoming "Remove the
+ * preview" — and matches nothing when it did, which is the honest answer.
+ */
 const FOCUS_KEYS = ["data-field", "data-condition", "data-empty", "data-row", "data-insert", "data-action"] as const;
 
 /** A selector for the element focused now, or null if it has no stable name. */
@@ -174,6 +159,22 @@ function announce(): void {
   liveRegion().textContent = say;
 }
 
+/**
+ * Redraw, keeping the caret where the user left it.
+ *
+ * `render` empties the root and builds fresh elements, so every draw destroys
+ * whatever was focused. That is invisible when a draw follows a click and
+ * ruinous when it follows a keystroke: the pane redraws on every character, so
+ * without this the caret jumps to the end of the box after each one and
+ * "4|6" typed into becomes 4569 instead of 4596. The paste box is worse, because
+ * an edit in the middle of a pasted table scatters the rest of the line to the
+ * end — and `readPastedTable` then merges the corrupted text.
+ *
+ * It applies to draws the user did NOT cause, too. The deck count resolves a
+ * second or two after the pane opens and redraws; before this, that redraw
+ * blanked the focus and swallowed the next digit typed, leaving the box holding
+ * what looked like a dropped keystroke.
+ */
 function draw(): void {
   const active = document.activeElement;
   const selector = focusedSelector(active);
@@ -621,8 +622,12 @@ async function takeImages(files: FileList | null): Promise<void> {
   //
   // Same-name-wins-last inside the map, which is the rule a single pick
   // already follows and the one `clashingPicturesNote` exists to warn about.
-  const images = new Map<string, Uint8Array>(state.images ?? []);
-  const held = images.size;
+  //
+  // Read into a map of its OWN and joined to the pane's afterwards. Reading is
+  // awaited, so a second pick can start before the first has finished, and one
+  // that began by copying `state.images` finished by putting that copy back —
+  // without whatever the other pick had attached in between.
+  const picked = new Map<string, Uint8Array>();
   let refused = 0;
   for (const file of Array.from(files)) {
     try {
@@ -632,7 +637,7 @@ async function takeImages(files: FileList | null): Promise<void> {
       // unless the pixels are turned first. `upright` returns the bytes
       // unchanged for everything that does not need it, which is nearly
       // everything, and also whenever it cannot do the work at all.
-      images.set(file.name, await upright(new Uint8Array(await file.arrayBuffer())));
+      picked.set(file.name, await upright(new Uint8Array(await file.arrayBuffer())));
     } catch {
       // A file the browser will not read — moved, or on a disconnected drive.
       // Counted rather than thrown: the others are still worth having, and the
@@ -640,6 +645,8 @@ async function takeImages(files: FileList | null): Promise<void> {
       refused++;
     }
   }
+  const held = state.images?.size ?? 0;
+  const images = new Map([...(state.images ?? []), ...picked]);
   state = {
     ...state,
     images,
@@ -647,7 +654,9 @@ async function takeImages(files: FileList | null): Promise<void> {
     // disarmed button goes with it — the rule every other edit here follows.
     changedSinceMerge: true,
     ...(refused > 0
-      ? { notice: `${refused} of the ${files.length} file(s) could not be read and were left out.` }
+      ? {
+          notice: `${refused} of ${plural(files.length, "file")} could not be read and ${refused === 1 ? "was" : "were"} left out.`,
+        }
       : held > 0
         ? // Said only when there was something to add TO, because a reader who
           // expects the picker to replace needs telling once that it did not.
@@ -680,14 +689,20 @@ async function takeImages(files: FileList | null): Promise<void> {
  * merge and wrong for a chip the user presses six times in a row — the screen
  * would flicker through "Reading the slides…" on every one. This only stops the
  * same press arriving twice.
+ *
+ * It holds WHEN, and lets go after `BUDGET.read`. The call itself is not bounded
+ * (see `insertTextAtCursor`), so on a host that never answers a plain flag
+ * stayed set and every chip was dead for the session, which IS silence.
  */
-let inserting = false;
+let insertingSince: number | undefined;
 
 async function insertField(column: string): Promise<void> {
   // A host call is out. Its answer is about to be written into this state, and
   // an insert would be reported against a screen that is about to change.
-  if (state.running || inserting) return;
-  inserting = true;
+  if (state.running) return;
+  const pressed = Date.now();
+  if (insertingSince !== undefined && pressed - insertingSince < BUDGET.read) return;
+  insertingSince = pressed;
   // The IMAGE form for an image column, so the chip and the token agree.
   const token = fieldToken(column, pictureColumns(state).includes(column) ? "image" : undefined);
   try {
@@ -710,7 +725,8 @@ async function insertField(column: string): Promise<void> {
         : `PowerPoint would not type it in, and the clipboard was refused too. Type ${token} onto the slide by hand. (${done.why})`,
     };
   } finally {
-    inserting = false;
+    // Only its own: a late answer must not open the door behind a newer press.
+    if (insertingSince === pressed) insertingSince = undefined;
     draw();
   }
 }
@@ -837,6 +853,7 @@ async function merge(): Promise<void> {
      * there the missing question was "which deck", here it is "when".
      */
     let deckBefore: number | undefined;
+    const sentImages = state.images;
     try {
       // BEFORE the call that makes an undo necessary. It lives in a module
       // variable, so a tab that dies during the insert leaves the deck holding
@@ -916,7 +933,10 @@ async function merge(): Promise<void> {
               // `addedByRun`.
               addedByRun: outcome.added,
               deckAtStart: outcome.deckAtStart,
-              changedSinceMerge: undefined,
+              // Armed again if pictures arrived while it ran. The picker is the
+              // one control that works during a merge, and what it attached is
+              // not in the slides that just landed.
+              changedSinceMerge: state.images === sentImages ? undefined : true,
               // A NEW merge, so a withdrawal earned by the last one does not
               // hide this one's way back.
               undoWithdrawn: undefined,
@@ -999,7 +1019,14 @@ async function merge(): Promise<void> {
         // withdrawal is about the merge that earned it, and carrying it into
         // the next one hid the only way back to slides that had just landed.
         ...(added > 0 && before !== undefined
-          ? { added, addedByRun: added, deckAtStart: before, changedSinceMerge: undefined, undoWithdrawn: undefined }
+          ? {
+              added,
+              addedByRun: added,
+              deckAtStart: before,
+              changedSinceMerge: state.images === sentImages ? undefined : true,
+              undoWithdrawn: undefined,
+              recovered: undefined,
+            }
           : {}),
         notice:
           added > 0
@@ -1051,7 +1078,7 @@ async function preview(): Promise<void> {
   if (!block || !preview) return;
   await duringRun(
     "preview",
-    { entering: { notice: undefined }, whenItRaises: (e) => `The preview did not run: ${readable(e)}` },
+    { entering: { notice: undefined }, whenItRaises: (e) => `The preview did not finish: ${readable(e)}` },
     async () => {
       const outcome = await runMerge({
         from: block.from,
@@ -1067,8 +1094,16 @@ async function preview(): Promise<void> {
         // shows a photo, which is a preview of something nobody is going to get.
         ...(state.images ? { images: state.images } : {}),
       });
-      if (!outcome.ok || outcome.added === 0) {
-        state = { ...state, notice: outcome.detail };
+      // On `added` and `accountable`, not on `ok`, as the merge step does. A
+      // partial insert answers `ok: false` with slides in the deck and a
+      // sentence telling the user to take them back, and this returned there:
+      // no card, no button, and a second press put more of them on top.
+      if (outcome.added === 0 || (!outcome.ok && !outcome.accountable)) {
+        state = {
+          ...state,
+          deckSize: (outcome.landedAfter ?? outcome.deckAtStart) + outcome.added,
+          notice: outcome.detail,
+        };
         return;
       }
       shown = outcome;
@@ -1099,7 +1134,7 @@ async function preview(): Promise<void> {
         ...(outcome.fields.length > 0
           ? { fields: outcome.fields, imageFields: outcome.imageFields, slideFields: outcome.slideFields }
           : {}),
-        notice: undefined,
+        notice: outcome.ok ? undefined : outcome.detail,
       };
     },
   );
@@ -1612,7 +1647,7 @@ void Office.onReady(() => {
           ...state,
           notice:
             `A merge from ${crumb.startedAt.slice(0, 10)} did not finish — the pane closed while PowerPoint was ` +
-            `taking the slides. Your deck had ${crumb.deckAtStart} slide(s) before it and has ${deckSize ?? "an unknown number of"} now` +
+            `taking the slides. Your deck had ${plural(crumb.deckAtStart, "slide")} before it and has ${deckSize ?? "an unknown number of"} now` +
             `${grew > 0 ? `, so ${grew} may be from that run` : ""}. Check the end of the deck.`,
         };
         // Said once. There is no action attached to it, so leaving the crumb

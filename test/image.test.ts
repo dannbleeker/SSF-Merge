@@ -420,6 +420,7 @@ describe("a shape inside a group somebody has resized", () => {
    * `cover` — whose whole job is not to distort — computed its crop for the
    * wrong ratio. Nothing reported it: a crop was computed and written.
    */
+
   /** The innermost `<p:sp>` of a spTree built from this markup. */
   function shapeIn(markup: string): Element {
     const doc = parseXml(

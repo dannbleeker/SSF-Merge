@@ -10,9 +10,10 @@
  *   1. PowerPoint for the web nests the editor and the add-in in out-of-process
  *      iframes. Playwright's connectOverCDP does not attach to them here, so
  *      every call has to open its own websocket to that target.
- *   2. The pane is React. Assigning `input.value` updates the DOM and not the
- *      component, so the next render puts the old value back and the step's
- *      button stays disabled. `fill` goes through the native setter.
+ *   2. The pane redraws from its own state. Assigning `input.value` raises no
+ *      event, so the state never hears of it, the next redraw puts the old
+ *      value back and the step's button stays disabled. `fill` sets the value
+ *      and then says so.
  *
  * Nothing here knows anything about the merge. `listing-shots.mjs` is the
  * script that knows the steps; this is the vocabulary it is written in.
@@ -350,9 +351,9 @@ export async function click(label, match = PANE) {
 /**
  * Type `value` into the field whose label, placeholder or aria-label is `label`.
  *
- * React owns the value, so setting the property directly is a no-op the next
- * time the component renders. This calls the prototype's native setter and
- * then fires `input`, which is what React's synthetic event system listens to.
+ * The pane's state owns the value, so setting the property alone is undone by
+ * the next redraw. This sets it and then fires `input`, which is the event the
+ * pane listens to.
  */
 export async function fill(label, value, match = PANE) {
   return evalIn(

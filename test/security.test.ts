@@ -12,6 +12,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { Pkg, resolveTarget } from "../src/core/pptx/pkg.js";
+import { cloneSlide, notesPathFor } from "../src/core/pptx/clone.js";
 import { prepareBlock } from "../src/core/merge/prepare.js";
 import { buildPlan } from "../src/core/merge/plan.js";
 import { runPlan } from "../src/core/merge/run.js";
@@ -148,6 +149,52 @@ describe("a relationship target comes out of the deck", () => {
     expect(pkg.has("[Content_Types].xml"), "the fixture should start with one").toBe(true);
     await pkg.removeSlide("ppt/slides/slide1.xml");
     expect(pkg.has("[Content_Types].xml"), "a crafted target deleted it").toBe(true);
+  });
+});
+
+describe("a notes or comment relationship may only take a notes page or a comment", () => {
+  /**
+   * The guard above asked whether the part was under `ppt/`, and so is
+   * everything a presentation is made of. Removing one slide deleted whatever
+   * its notes relationship named, and the merge reported success.
+   */
+  const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  for (const type of ["notesSlide", "comments"]) {
+    for (const victim of ["ppt/presentation.xml", "ppt/slides/slide2.xml", "ppt/slideLayouts/slideLayout1.xml"]) {
+      it(`keeps ${victim} from a ${type} relationship`, async () => {
+        const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }, { paragraphs: [["Two"]] }]));
+        if (!pkg.has(victim)) pkg.setText(victim, "<x/>");
+        await pkg.addRel("ppt/slides/slide1.xml", `${REL}/${type}`, `/${victim}`);
+        await pkg.removeSlide("ppt/slides/slide1.xml");
+        expect(pkg.has(victim)).toBe(true);
+      });
+    }
+  }
+
+  it("keeps the notes page of a copy that landed on a name the template already claimed", async () => {
+    // Slide 1 claims a notes page that is not there, under the name the first
+    // copy of slide 2's notes will be given.
+    const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }, { paragraphs: [["Two"]], notes: true }]));
+    await pkg.addRel("ppt/slides/slide1.xml", `${REL}/notesSlide`, "../notesSlides/notesSlide3.xml");
+    const copy = await cloneSlide(pkg, "ppt/slides/slide2.xml");
+    expect(await notesPathFor(pkg, copy)).toBe("ppt/notesSlides/notesSlide3.xml");
+    await pkg.removeSlide("ppt/slides/slide1.xml");
+    expect(await notesPathFor(pkg, copy)).toBe("ppt/notesSlides/notesSlide3.xml");
+  });
+
+  it("still takes a notes page whose declaration is spelled with an escape", async () => {
+    // The Override says `my%20notes.xml` and the zip says `my notes.xml`, so a
+    // look-up by the literal name finds no content type at all.
+    const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }]));
+    const part = "ppt/notesSlides/my notes.xml";
+    pkg.setText(part, "<x/>");
+    await pkg.addContentTypeOverride(
+      "/ppt/notesSlides/my%20notes.xml",
+      "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml",
+    );
+    await pkg.addRel("ppt/slides/slide1.xml", `${REL}/notesSlide`, "../notesSlides/my%20notes.xml");
+    await pkg.removeSlide("ppt/slides/slide1.xml");
+    expect(pkg.has(part)).toBe(false);
   });
 });
 

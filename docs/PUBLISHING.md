@@ -94,7 +94,7 @@ from you; they are here so a refusal is recognisable rather than mysterious.
       all four spellings together in one test.
 
       The honest answer was short because the product makes no network calls at
-      all. The page says which single item is written to local storage, names
+      all. The page says which records are written to local storage, names
       the key and lists its fields, which is what makes "we collect nothing"
       checkable rather than a slogan.
 
@@ -152,8 +152,9 @@ from you; they are here so a refusal is recognisable rather than mysterious.
       the generated XML, or `npm run manifests` would have put it back.
 
 - [x] **`ProviderName` must match the Partner Center publisher name.** Done, and
-      it needed no change: the manifest says `StruktureretSundFornuft` and so
-      does the Publisher Name on the account.
+      both say `StruktureretSundFornuft ApS`. This entry said no change was
+      needed until 2026-09-11, when the manifest turned out to be missing the
+      `ApS` — see the privacy policy above.
 
 - [~] **Listing assets.** Drafted in [listing/LISTING.md](listing/LISTING.md) —
       summary at 90 characters, description at 378 words, both inside

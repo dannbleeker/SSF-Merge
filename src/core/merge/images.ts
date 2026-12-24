@@ -99,7 +99,6 @@ export function imageFieldsIn(doc: Document, asks: (format: string | undefined) 
   return [...seen];
 }
 
-/** What a row's image field resolves to: the bytes, or nothing. */
 /**
  * `Photos\ada.PNG` and `ada.png` are the same picture.
  *
@@ -120,6 +119,7 @@ export function baseName(path: string): string {
   return (cut < 0 ? path : path.slice(cut + 1)).toLowerCase();
 }
 
+/** What a row's image field resolves to: the bytes, or nothing. */
 export type ResolveImage = (name: string) => Uint8Array | undefined;
 
 export interface ImageOutcome {

@@ -265,6 +265,11 @@ describe("applyFormat", () => {
     expect(applyFormat("2026-03-01", "date:dd MMM yyyy")).toBe("01 Mar 2026");
   });
 
+  it("does not print a space typed after the colon", () => {
+    expect(applyFormat("2026-03-05", "date: d MMM")).toBe("5 Mar");
+    expect(applyFormat("2026-03-05", "date: ")).toBe("05-03-2026");
+  });
+
   it("keeps a date pattern that has a colon in it", () => {
     // `split(":", 2)` TRUNCATES rather than putting the remainder in the last
     // element, so everything after the second colon was dropped: a template
@@ -607,6 +612,30 @@ describe("which delimiter a paste uses", () => {
     ]);
   });
 
+  it("keeps the rows under a cell that merely STARTS with a quote", () => {
+    // Excel copies these as typed. The unclosed one used to swallow the rest of
+    // the paste into a single cell, and the closed one lost its quotes.
+    expect(parseDelimited('Name\tQty\n"Big Jim\t2\nAda\t3')).toEqual([
+      ["Name", "Qty"],
+      ['"Big Jim', "2"],
+      ["Ada", "3"],
+    ]);
+    expect(parseDelimited('Name\tQty\n"Big" Jim\t2\nAda\t3')).toEqual([
+      ["Name", "Qty"],
+      ['"Big" Jim', "2"],
+      ["Ada", "3"],
+    ]);
+  });
+
+  it("still unwraps a quoted cell with a doubled quote at its end, or a space after it", () => {
+    // The direction the rule above could break: these ARE wrapped cells.
+    expect(parseDelimited('a,b\n"x, ""y""",2\n"p, q" ,3')).toEqual([
+      ["a", "b"],
+      ['x, "y"', "2"],
+      ["p, q ", "3"],
+    ]);
+  });
+
   it("still opens a quoted cell that follows the OTHER delimiter", () => {
     // The sniff cannot know which delimiter it is about to choose, so it treats
     // both as cell boundaries. A tab-separated paste whose second cell is
@@ -762,9 +791,8 @@ describe("which delimiter a paste uses", () => {
   });
 
   it("still lets the caller name the delimiter outright", () => {
-    // The pane passes "\t" explicitly for a pasted Excel range; the sniff is
-    // only for when nobody said.
-    expect(parseDelimited('"a\nb",c', "\t")).toEqual([["a\nb,c"]]);
+    // The sniff would say comma. It is only for when nobody said.
+    expect(parseDelimited("a,b\nc,d", "\t")).toEqual([["a,b"], ["c,d"]]);
   });
 });
 

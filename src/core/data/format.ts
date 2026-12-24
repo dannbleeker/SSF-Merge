@@ -948,7 +948,9 @@ export function applyFormat(raw: string, spec: string | undefined): string {
     }
     case "date": {
       const d = parseDate(raw);
-      return d ? formatDate(d, arg || "dd-MM-yyyy") : raw;
+      // Trimmed, as `number` trims its own: `{{Start|date: d MMM}}` is a space
+      // somebody typed for the eye, and it printed on every slide.
+      return d ? formatDate(d, arg.trim() || "dd-MM-yyyy") : raw;
     }
     default:
       return raw;

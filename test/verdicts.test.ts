@@ -322,8 +322,7 @@ describe("whether the export drops parts the file route keeps", () => {
      *
      * Both sentences survived a fortnight, and on 2026-09-11 they were read back
      * and reported to the owner as a live outstanding risk. A stale doc is not
-     * inert: it is an instrument that keeps printing its old conclusion, which
-     * is the whole of `feedback_instruments_that_assert` applied to prose.
+     * inert: it is an instrument that keeps printing its old conclusion.
      *
      * So the SHEETS decide. If any committed sheet yields a definite verdict,
      * no document may still be asking the question in the present tense.

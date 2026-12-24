@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — plain .mjs tools with no types. The rules live THERE so the
 // workflow and this test cannot read different ones.
@@ -160,6 +160,19 @@ describe("the release workflow", () => {
     expect(create).toBeGreaterThan(check);
   });
 
+  it("strips the leading v its own pre-flight accepts, so the tag is not vv0.3.0", () => {
+    // `versionProblems` takes `v0.3.0` on purpose — it is what somebody types —
+    // and this step put a `v` in front of whatever it was given.
+    const strip = workflow.indexOf('VERSION="${VERSION#v}"');
+    expect(strip).toBeGreaterThan(-1);
+    expect(workflow.indexOf("gh release create")).toBeGreaterThan(strip);
+  });
+
+  it("leaves no token behind for the code it downloads", () => {
+    // `contents: write`, and `npm ci` runs next.
+    expect(workflow).toMatch(/actions\/checkout@[^\n]+\n\s+with:\s+persist-credentials: false/);
+  });
+
   it("regenerates the manifests and fails if the tree was stale", () => {
     expect(workflow).toContain("scripts/build-manifests.mjs");
     expect(workflow).toContain("git diff --exit-code");
@@ -169,7 +182,7 @@ describe("the release workflow", () => {
     // Both, not just the XML. The release attaches `manifest-prod.json` too and
     // the note points administrators deploying to a whole tenant at it, so the
     // highest-consequence artifact here was the one no external authority read.
-    expect(workflow).toContain("office-addin-manifest validate");
+    expect(workflow).toMatch(/office-addin-manifest@\S+ validate/);
     for (const asset of RELEASE_ASSETS) {
       expect(workflow, `${asset} is shipped and not validated`).toMatch(
         new RegExp(`for m in[^\\n]*${asset.replace(".", "\\.")}`),
@@ -224,6 +237,7 @@ describe("the deploy waits for the same gate CI runs", () => {
    * AppLocker refuses it. Two lists is a drift risk, so this holds them against
    * each other.
    */
+
   /** The `npm run` commands of ONE job, bounded by the next job at the same indent. */
   const commands = (yaml: string, job: string): string[] => {
     const lines = yaml.split("\n");
@@ -256,5 +270,49 @@ describe("the deploy waits for the same gate CI runs", () => {
     // artifact can be live before the checks finish.
     const pages = readFileSync(".github/workflows/pages.yml", "utf8");
     expect(pages, "deploy does not wait for the gate").toMatch(/deploy:\s*\n\s*needs: gate/);
+  });
+});
+
+describe("every workflow", () => {
+  const files = readdirSync(".github/workflows").map((f) => `.github/workflows/${f}`);
+
+  it("runs only a version of a downloaded tool that somebody chose", () => {
+    // A bare `npx --yes name` runs whatever was published last, by whoever can
+    // publish it, inside a job that holds a token.
+    const runs = files.flatMap((f) =>
+      [...(withoutHashComments(read(f)) as string).matchAll(/npx --yes (\S+)/g)].map((m) => `${f}: ${m[1]}`),
+    );
+    expect(runs.length, "the pattern still matches something").toBeGreaterThan(1);
+    expect(runs.filter((r) => !/@\d+\.\d+\.\d+$/.test(r))).toEqual([]);
+  });
+
+  it("leaves no token on disk where it holds the right to write", () => {
+    // `npm ci` and every script run after the checkout, and a persisted token
+    // sits in `.git/config` for all of them to read.
+    const writers = files.filter((f) => /^\s+[\w-]+: write$/m.test(withoutHashComments(read(f)) as string));
+    expect(writers).toContain(".github/workflows/release.yml");
+    expect(writers).toContain(".github/workflows/pages.yml");
+    for (const f of writers) {
+      const checkouts = (withoutHashComments(read(f)) as string).split(/actions\/checkout@\S+/).slice(1);
+      expect(checkouts.length, f).toBeGreaterThan(0);
+      for (const after of checkouts) expect(after, f).toMatch(/^\s+with:\s+persist-credentials: false/);
+    }
+  });
+
+  it("gives the right to publish the site to the job that publishes it, and no other", () => {
+    const pages = withoutHashComments(read(".github/workflows/pages.yml")) as string;
+    const [before, deploy = ""] = pages.split(/^ {2}deploy:$/m);
+    expect(before, "the gate runs every script in the repo").not.toContain(": write");
+    expect(deploy).toMatch(/pages: write\s+id-token: write/);
+  });
+
+  it("finds its own issue by exact title and author, never by search rank", () => {
+    const filing = files.filter((f) => read(f).includes("gh issue comment"));
+    expect(filing.length).toBeGreaterThan(1);
+    for (const f of filing) {
+      const text = withoutHashComments(read(f)) as string;
+      expect(text, f).not.toContain("--search");
+      expect(text, f).toContain('test("github-actions")');
+    }
   });
 });

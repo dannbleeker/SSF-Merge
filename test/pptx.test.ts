@@ -756,6 +756,17 @@ describe("a template slide someone has commented on", () => {
         `<Relationship Id="rIdC" Type="${relType}" Target="../${part.replace("ppt/", "")}"/></Relationships>`,
       ),
     );
+    // Declared, as every comment part is: the declaration is what says this may
+    // be removed with its slide.
+    const types = await zip.file("[Content_Types].xml")!.async("string");
+    const family = relType === MODERN ? "ms-powerpoint" : "openxmlformats-officedocument.presentationml";
+    zip.file(
+      "[Content_Types].xml",
+      types.replace(
+        "</Types>",
+        `<Override PartName="/${part}" ContentType="application/vnd.${family}.comments+xml"/></Types>`,
+      ),
+    );
     return Pkg.open(await zip.generateAsync({ type: "uint8array" }));
   }
 
@@ -1200,5 +1211,61 @@ describe("sweeping the template block off a long deck", () => {
     expect(await pkg.slidePaths()).toHaveLength(50);
     expect(seen.mock.calls.length, "the id list is being re-resolved per slide").toBeLessThanOrEqual(paths.length);
     seen.mockRestore();
+  });
+});
+
+describe("the presentation's other lists of slides", () => {
+  it("forgets a removed slide in custom shows and sections, and keeps the rest", async () => {
+    const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }, { paragraphs: [["Two"]] }]));
+    const pres = await pkg.text("ppt/presentation.xml");
+    const [first, second] = [...pres.matchAll(/<p:sldId id="(\d+)" r:id="(\w+)"/g)].map((m) => ({
+      id: m[1]!,
+      rId: m[2]!,
+    }));
+    pkg.setText(
+      "ppt/presentation.xml",
+      pres.replace(
+        "</p:presentation>",
+        `<p:custShowLst><p:custShow name="Short" id="0"><p:sldLst><p:sld r:id="${first!.rId}"/><p:sld r:id="${second!.rId}"/></p:sldLst></p:custShow></p:custShowLst>` +
+          `<p:extLst><p:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"><p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main">` +
+          `<p14:section name="All" id="{00000000-0000-0000-0000-000000000001}"><p14:sldIdLst><p14:sldId id="${first!.id}"/><p14:sldId id="${second!.id}"/></p14:sldIdLst></p14:section>` +
+          `</p14:sectionLst></p:ext></p:extLst></p:presentation>`,
+      ),
+    );
+    await pkg.removeSlide("ppt/slides/slide1.xml");
+    const after = await pkg.text("ppt/presentation.xml");
+    expect(after, "the custom show").not.toContain(`r:id="${first!.rId}"`);
+    expect(after, "the section").not.toContain(`id="${first!.id}"`);
+    expect(after).toContain(`<p:sld r:id="${second!.rId}"/>`);
+    expect(after).toContain(`<p14:sldId id="${second!.id}"/>`);
+  });
+});
+
+describe("names and ids at the edge of what a counter can hold", () => {
+  it("never answers a relationship id that is taken, past 2^53", async () => {
+    const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }]));
+    const rels = Pkg.relsPathFor("ppt/slides/slide1.xml");
+    pkg.setText(
+      rels,
+      (await pkg.text(rels)).replace(
+        "</Relationships>",
+        `<Relationship Id="rId9007199254740992" Type="http://example/t" Target="x.xml"/></Relationships>`,
+      ),
+    );
+    const id = await pkg.addRel("ppt/slides/slide1.xml", "http://example/t", "y.xml");
+    expect(id).not.toBe("rId9007199254740992");
+    expect(id).toMatch(/^rId\d{1,3}$/);
+  });
+
+  it("counts a part whatever case its name is in, because OPC does", async () => {
+    const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }]));
+    pkg.setText("ppt/charts/Chart7.xml", "<x/>");
+    pkg.setText("ppt/slides/Slide9.xml", "<x/>");
+    pkg.setText("ppt/notesSlides/NotesSlide4.xml", "<x/>");
+    expect(pkg.nextNotesNumber()).toBe(5);
+    pkg.setBytes("ppt/media/Image5.PNG", new Uint8Array([1]));
+    expect(pkg.nextNumber("ppt/charts/chart")).toBe(8);
+    expect(pkg.nextSlideNumber()).toBe(10);
+    expect(pkg.nextMediaNumber()).toBe(6);
   });
 });

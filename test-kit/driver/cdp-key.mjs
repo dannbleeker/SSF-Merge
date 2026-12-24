@@ -2,10 +2,10 @@
 /**
  * Send REAL key events to an element in a CDP target.
  *
- * `cdp-type.mjs` exists because React ignored the native-setter trick on this
+ * `cdp-type.mjs` exists because the native-setter trick did not work on this
  * pane's text boxes. The SAME trap is waiting one control along, on the
  * `<select>` behind "A blank cell leaves a blank": setting `.value` and
- * dispatching a `change` moved the DOM and not React, so the forecast stayed at
+ * dispatching a `change` moved the DOM and not the pane, so the forecast stayed at
  * "Add 6 slides" while the select read `skip`.
  *
  * That failure looks exactly like a product bug — the round of 2026-08-30 was
@@ -15,8 +15,8 @@
  * slides", the button becomes "Add 4 slides", and the merge then adds 4.
  *
  * Keyboard interaction with a focused control is handled by the browser itself
- * and raises a TRUSTED `change`, so there is nothing left for React to
- * disbelieve.
+ * and raises a TRUSTED `change`, so there is nothing left for the pane
+ * to miss.
  *
  * Usage: node test-kit/driver/cdp-key.mjs <target-substring> "<js returning element>" <Key> [repeat]
  *
@@ -77,11 +77,18 @@ ws.addEventListener("message", (ev) => {
   else p.resolve(m.result);
 });
 
-await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+await new Promise((resolve, reject) => {
+  ws.addEventListener("open", resolve, { once: true });
+  ws.addEventListener("error", () => reject(new Error("the debugging socket refused the connection")), { once: true });
+});
 await send("Runtime.enable");
 
-const evaluate = async (expression) =>
-  (await send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+const evaluate = async (expression) => {
+  const res = await send("Runtime.evaluate", { expression, returnByValue: true });
+  // An expression that threw focused nothing, and the keys would go to whatever did have focus.
+  if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description ?? "the expression threw");
+  return res.result.value;
+};
 
 // Focus first, or the keys land on whatever had focus and the element under
 // test is not the one that moved.
@@ -97,7 +104,7 @@ console.log(`focused ${before}`);
 for (let i = 0; i < repeat; i++) {
   await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, ...spec });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key, ...spec });
-  // The pane re-renders on the change; give React the tick it needs before the
+  // The pane re-renders on the change; give it the tick it needs before the
   // next key, or a burst of them lands on a control that is being replaced.
   await new Promise((r) => setTimeout(r, 300));
 }
@@ -105,7 +112,7 @@ for (let i = 0; i < repeat; i++) {
 const after = await evaluate(`(function(){ const el = ${expr}; return el ? String(el.value) : "gone"; })()`);
 console.log(`value now: ${after}`);
 
-// The DOM moving is NOT the thing being tested — React's state is. Say so, so a
+// The DOM moving is NOT the thing being tested — the pane's state is. Say so, so a
 // reader does not take this line as proof the pane agreed.
 console.log(`(check the pane's own text: the DOM moving does not prove the state did)`);
 ws.close();

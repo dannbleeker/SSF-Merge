@@ -236,6 +236,9 @@ export interface TemplateBytes {
   detail: string;
 }
 
+/** What this pane has learned about the template routes. See `RouteMemory`. */
+let routeMemory: RouteMemory = {};
+
 /**
  * The template block's bytes.
  *
@@ -251,9 +254,6 @@ export interface TemplateBytes {
  * it exports with. The whole-deck route needs no ids: the block is still
  * wherever it was, which is what `templateOffset` carries.
  */
-/** What this pane has learned about the template routes. See `RouteMemory`. */
-let routeMemory: RouteMemory = {};
-
 export async function readTemplate(block: { from: number; to: number }): Promise<TemplateBytes> {
   const choice = chooseDeckSource(hostSupports, routeMemory);
   const offset = templateOffset(choice.source, block.from - 1);
@@ -308,6 +308,19 @@ export async function readTemplate(block: { from: number; to: number }): Promise
  */
 function readDeckThroughFileApi(): Promise<string> {
   return new Promise((resolve, reject) => {
+    // A raise inside one of the host's callbacks belongs to the host's stack
+    // and not to this promise: nothing rejected, the file stayed open, and the
+    // only thing that ended the wait was the ninety-second budget, with "gave
+    // up waiting" where the reason should have been.
+    const guarded = (body: () => void, close?: () => void): void => {
+      try {
+        body();
+      } catch (e) {
+        // Said first: a close that raises too must not swallow the reason.
+        reject(e instanceof Error ? e : new Error(readable(e)));
+        close?.();
+      }
+    };
     Office.context.document.getFileAsync(Office.FileType.Compressed, { sliceSize: 4194304 }, (res) => {
       if (res.status !== Office.AsyncResultStatus.Succeeded) {
         reject(new Error(res.error ? res.error.message : "the host would not open the file"));
@@ -321,21 +334,29 @@ function readDeckThroughFileApi(): Promise<string> {
           resolve(btoa(chunks.join("")));
           return;
         }
-        file.getSliceAsync(i, (slice) => {
-          if (slice.status !== Office.AsyncResultStatus.Succeeded) {
-            file.closeAsync();
-            reject(new Error(slice.error ? slice.error.message : `the host refused slice ${i}`));
-            return;
-          }
-          const bytes = slice.value.data as number[];
-          let s = "";
-          for (let j = 0; j < bytes.length; j += 0x8000)
-            s += String.fromCharCode.apply(null, bytes.slice(j, j + 0x8000));
-          chunks.push(s);
-          next(i + 1);
-        });
+        file.getSliceAsync(i, (slice) =>
+          guarded(
+            () => {
+              if (slice.status !== Office.AsyncResultStatus.Succeeded) {
+                file.closeAsync();
+                reject(new Error(slice.error ? slice.error.message : `the host refused slice ${i}`));
+                return;
+              }
+              const bytes = slice.value.data as number[];
+              let s = "";
+              for (let j = 0; j < bytes.length; j += 0x8000)
+                s += String.fromCharCode.apply(null, bytes.slice(j, j + 0x8000));
+              chunks.push(s);
+              next(i + 1);
+            },
+            () => file.closeAsync(),
+          ),
+        );
       };
-      next(0);
+      guarded(
+        () => next(0),
+        () => file.closeAsync(),
+      );
     });
   });
 }

@@ -95,13 +95,20 @@ export function sheetNamed(parts: WorkbookParts, title: string): string | undefi
  */
 export const INFLATED_BUDGET = 64 * 1024 * 1024;
 
+/** The parts of a workbook this engine will inflate, and so the ones the budget counts. */
+const READ_AS_XML = /\.(xml|rels)$/i;
+
 /**
  * Whether a workbook's XML is small enough to read at all.
  *
  * Asked of the zip's own DECLARED sizes, which is the point: it costs nothing
  * and it is answered before a single byte is inflated. Only the XML parts are
  * counted — an embedded image inside a workbook is not something either pass
- * reads, so its size is not this budget's business.
+ * reads, so its size is not this budget's business. `READ_AS_XML` is what makes
+ * that true from the other side: the workbook NAMES its own parts, so a sheet
+ * declared as `xl/data.bin` was read in full and counted by nothing, and the
+ * whole budget could be walked round with a file extension. `targetsOf` refuses
+ * a name this does not count.
  *
  * `budget` is a parameter so a test can ask the real question — does it sum the
  * declared sizes and refuse past the line — without building a workbook the
@@ -112,7 +119,7 @@ export const INFLATED_BUDGET = 64 * 1024 * 1024;
 export function withinInflatedBudget(book: JSZip, budget = INFLATED_BUDGET): boolean {
   let total = 0;
   for (const name of Object.keys(book.files)) {
-    if (!/\.(xml|rels)$/i.test(name)) continue;
+    if (!READ_AS_XML.test(name)) continue;
     const declared = (book.files[name] as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
     if (typeof declared === "number") total += declared;
     if (total > budget) return false;
@@ -172,8 +179,11 @@ async function targetsOf(book: JSZip, ownerPart: string): Promise<Map<string, { 
     // applies one level out. A percent-encoded sheet name is stored under
     // exactly that name, and decoding it made the lookup miss.
     const [asWritten, decoded] = resolveTargetSpellings(ownerPart, target);
+    const path = asWritten !== decoded && book.file(asWritten) ? asWritten : decoded;
+    // Only what the budget counted. See `withinInflatedBudget`.
+    if (!READ_AS_XML.test(path)) continue;
     out.set(rel.getAttribute("Id") ?? "", {
-      path: asWritten !== decoded && book.file(asWritten) ? asWritten : decoded,
+      path,
       type: rel.getAttribute("Type") ?? "",
     });
   }
@@ -224,4 +234,13 @@ export async function workbookParts(book: JSZip): Promise<WorkbookParts> {
     related && book.file(related) ? related : book.file(CONVENTIONAL_SST) ? CONVENTIONAL_SST : undefined;
 
   return { readable: doc !== undefined, sheets, byTitle, ...(sharedStrings ? { sharedStrings } : {}) };
+}
+
+/** A table laid over a sheet's cells, and the sheet that carries it. */
+const TABLE = `${REL}/table`;
+
+/** The table parts over one sheet, by the relationship id its `<tablePart>` names. */
+export async function tablesOf(book: JSZip, sheet: string): Promise<{ rId: string; path: string }[]> {
+  const rels = await targetsOf(book, sheet);
+  return [...rels].filter(([, rel]) => rel.type === TABLE).map(([rId, rel]) => ({ rId, path: rel.path }));
 }

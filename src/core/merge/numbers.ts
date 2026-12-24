@@ -28,7 +28,7 @@
  */
 import JSZip from "jszip";
 import type { Pkg } from "../pptx/pkg.js";
-import { C_NS, CX_NS, SSML_NS, children, elements, parseXml, serializeXml } from "../pptx/xml.js";
+import { C15_NS, C_NS, CX_NS, SSML_NS, children, elements, parseXml, serializeXml } from "../pptx/xml.js";
 import { sheetNamed, withinInflatedBudget, workbookParts } from "./workbook.js";
 import { numericValue } from "../data/format.js";
 import { fieldsInText, type Resolve } from "./text.js";
@@ -142,14 +142,6 @@ function columnLetters(n: number): string {
 }
 
 /**
- * The cells a chart's `<c:f>` names, in cache-index order.
- *
- * Only a straight line of cells — down one column or across one row — because
- * that is what a chart series is, and because a shape this pass cannot read is
- * a shape it must leave alone rather than guess at. Anything else answers null
- * and the series keeps its cached numbers.
- */
-/**
  * The most cells one series may name before this pass refuses to read it.
  *
  * Excel's own ceiling for a 2-D chart is 32,000 points in a single data series,
@@ -171,6 +163,14 @@ function columnLetters(n: number): string {
  */
 export const MAX_SERIES_CELLS = 32_000;
 
+/**
+ * The cells a chart's `<c:f>` names, in cache-index order.
+ *
+ * Only a straight line of cells — down one column or across one row — because
+ * that is what a chart series is, and because a shape this pass cannot read is
+ * a shape it must leave alone rather than guess at. Anything else answers null
+ * and the series keeps its cached numbers.
+ */
 export function cellsOfFormula(formula: string): string[] | null {
   const bang = formula.lastIndexOf("!");
   const range = (bang < 0 ? formula : formula.slice(bang + 1)).replace(/\$/g, "");
@@ -295,7 +295,7 @@ export function cellAt(sheet: Document, ref: string): Element | undefined {
  * text itself. A cell holding a number answers undefined, which is the ordinary
  * case and the one this pass leaves alone.
  */
-function stringOfCell(cell: Element, shared: string[]): string | undefined {
+export function stringOfCell(cell: Element, shared: string[]): string | undefined {
   const type = cell.getAttribute("t") ?? "n";
   if (type === "s") {
     const v = elements(cell, SSML_NS, "v")[0]?.textContent ?? "";
@@ -327,7 +327,7 @@ function stringOfCell(cell: Element, shared: string[]): string | undefined {
 }
 
 /** Every entry of the shared-string table, joined out of its runs. */
-function sharedStrings(doc: Document | undefined): string[] {
+export function sharedStrings(doc: Document | undefined): string[] {
   if (!doc) return [];
   return elements(doc, SSML_NS, "si").map((si) =>
     elements(si, SSML_NS, "t")
@@ -378,7 +378,11 @@ function classicSeries(chart: Document): CachedSeries[] {
     const cache = elements(ref, C_NS, "numCache")[0];
     if (!cache) continue;
     out.push({
-      formula: elements(ref, C_NS, "f")[0]?.textContent ?? "",
+      // A series somebody HID with the chart's filter keeps its cache and moves
+      // its range to `<c15:formulaRef><c15:sqref>`, with no `<c:f>` left. Read
+      // as "no range", it was reported as data that could not be read, about a
+      // series nobody can see.
+      formula: (elements(ref, C_NS, "f")[0] ?? elements(ref, C15_NS, "sqref")[0])?.textContent ?? "",
       points: elements(cache, C_NS, "pt").map((pt) => ({
         idx: Number(pt.getAttribute("idx") ?? "-1"),
         write: (value) => {
@@ -500,6 +504,8 @@ export async function mergeChartNumbers(
   }
 
   const chart = await pkg.doc(chartPath);
+  /** Cells this pass has filled, for the next series that reads one. */
+  const written = new Map<Element, number>();
   let touched = false;
 
   for (const series of [...classicSeries(chart), ...modernSeries(chart)]) {
@@ -601,6 +607,16 @@ export async function mergeChartNumbers(
       const cell = doc ? cellAt(doc, address) : undefined;
       if (!cell) continue;
 
+      // Filled for an EARLIER series, so it holds a number now and no
+      // placeholder to find. Every series of a scatter chart names the same X
+      // cells, and each keeps its own cached copy of them: without this the
+      // first series moved and the rest went on plotting the template's X.
+      const already = written.get(cell);
+      if (already !== undefined) {
+        point.write(already);
+        continue;
+      }
+
       const text = stringOfCell(cell, shared);
       if (text === undefined) continue; // already a number: not ours to touch
       const hits = fieldsInText(text);
@@ -649,6 +665,7 @@ export async function mergeChartNumbers(
       }
 
       writeNumber(doc!, cell, value);
+      written.set(cell, value);
       point.write(value);
       out.filled++;
       touched = true;

@@ -1136,6 +1136,33 @@ describe("the preview", () => {
     expect(pane().querySelectorAll(".card.undo")).toHaveLength(1);
   });
 
+  it("offers the way back when PowerPoint took only PART of the preview", async () => {
+    // Two of the three slides are in the deck and the sentence says to take
+    // them back, so there has to be something to press that does.
+    await reachPreview();
+    const detail = "PowerPoint took only part of the merge. Take the slides back and run it again.";
+    office.runMerge.mockResolvedValueOnce({ ...PREVIEW, ok: false, added: 2, detail });
+    primary().click();
+    await settle();
+    expect(said().join(" ")).toContain("only part of the merge");
+    expect(pane().textContent).toContain("Slides 13 to 14 are a preview");
+    office.undoMerge.mockResolvedValueOnce({ removed: 2, disowned: 0, detail: "" });
+    removePreview().click();
+    await settle();
+    expect(office.undoMerge).toHaveBeenCalledWith(expect.objectContaining({ added: 2 }));
+    expect(primary().textContent).toBe("Preview the first row");
+  });
+
+  it("offers no way back from a partial preview it cannot account for", async () => {
+    await reachPreview();
+    const detail = "The deck changed in a way this run cannot account for.";
+    office.runMerge.mockResolvedValueOnce({ ...PREVIEW, ok: false, accountable: false, added: 2, detail });
+    primary().click();
+    await settle();
+    expect(said().join(" ")).toContain("cannot account for");
+    expect(removePreview()).toBeNull();
+  });
+
   it("does not leave the button dead when the preview raises", async () => {
     await reachPreview();
     office.runMerge.mockRejectedValueOnce(new Error("the host would not export the slides"));
@@ -1571,7 +1598,7 @@ describe("taking a real merge back", () => {
     expect(asked?.added ?? 0, "never more than the six slides this merge builds").toBeLessThanOrEqual(6);
   });
 
-  it("does not leave a recovered run's card over a LATER merge's steps", async () => {
+  it.each(["lands", "raises"])("does not leave a recovered run's card over a LATER merge that %s", async (how) => {
     /**
      * `recovered` says the offer follows the SLIDES rather than the merge step,
      * because a run whose pane died leaves the user wherever they happen to be.
@@ -1622,7 +1649,11 @@ describe("taking a real merge back", () => {
     primary().click();
     await settle();
     document.querySelector<HTMLButtonElement>('[data-forward="merge"]')?.click();
-    office.runMerge.mockResolvedValueOnce(OUTCOME);
+    if (how === "lands") office.runMerge.mockResolvedValueOnce(OUTCOME);
+    else {
+      office.slideCount.mockResolvedValueOnce(12).mockResolvedValueOnce(18); // before, after
+      office.runMerge.mockRejectedValueOnce(new Error("gave up waiting for: inserting the merged deck"));
+    }
     primary().click();
     await settle();
     expect(undoButton(), "the new merge's own way back").not.toBeNull();
@@ -2772,6 +2803,29 @@ describe("a template with no fields on it yet", () => {
     expect(document.body.textContent).toContain("Check the slides");
   });
 
+  it("lets a chip be pressed again when the host never answered the last one", async () => {
+    // The insert has no budget of its own, so a plain "one is out" flag was
+    // never taken down and every chip did nothing, in silence, from then on.
+    await toFields();
+    const chip = () => pane().querySelector('[data-insert="City"]') as HTMLElement;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    try {
+      office.insertTextAtCursor.mockReturnValueOnce(new Promise(() => undefined));
+      chip().click();
+      chip().click();
+      await settle();
+      expect(office.insertTextAtCursor, "the same press twice is one insert").toHaveBeenCalledTimes(1);
+      clock.mockReturnValue(1_015_000);
+      office.insertTextAtCursor.mockResolvedValueOnce({ ok: true });
+      chip().click();
+      await settle();
+      expect(office.insertTextAtCursor).toHaveBeenCalledTimes(2);
+      expect(document.body.textContent).toContain("Check the slides");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("falls back to the clipboard when the host will not type it in", async () => {
     // The reason the control is worth building at all. A refusal here is
     // ordinary — `setSelectedDataAsync` needs an insertion point, and a user
@@ -2883,7 +2937,7 @@ describe("a run the pane never came back from", () => {
 
     const text = pane().textContent ?? "";
     expect(text, "said nothing about the run that died").toContain("did not finish");
-    expect(text).toContain("4 slide(s) before it");
+    expect(text).toContain("4 slides before it");
     expect(text).toContain("16");
     // Told, never offered. There is deliberately no assertion here that the
     // undo card is absent: it is drawn on the merge step and this is the
@@ -3033,6 +3087,52 @@ describe("the pictures the user picked", () => {
     expect(pane().textContent).toContain("Added to the pictures already attached — 2 files now.");
   });
 
+  it("keeps both of two picks that overlap", async () => {
+    // Reading is awaited, so a second pick can start while the first is still
+    // on a slow disk. The first finished last and put back a map that had never
+    // heard of the second.
+    await reachData();
+    const slow = deferred<ArrayBuffer>();
+    const node = field("images") as HTMLInputElement;
+    Object.defineProperty(node, "files", {
+      configurable: true,
+      value: [{ name: "ada.png", arrayBuffer: () => slow.promise }],
+    });
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+    choose({ name: "grace.png" });
+    await settle();
+    slow.resolve(new Uint8Array([1]).buffer);
+    await settle();
+    expect(pane().textContent).toContain("All 2 pictures matched.");
+  });
+
+  it("arms the merge again when a picture arrives while it runs", async () => {
+    await reachData();
+    primary().click(); // data -> fields
+    office.inspectBlock.mockResolvedValueOnce(PHOTO_REPORT);
+    primary().click(); // fields -> preview
+    await settle();
+    (pane().querySelector("[data-forward]") as HTMLElement).click();
+    const held = deferred<unknown>();
+    office.runMerge.mockReturnValueOnce(held.promise);
+    primary().click();
+    await settle();
+
+    const node = document.createElement("input");
+    node.type = "file";
+    node.setAttribute("data-field", "images");
+    pane().append(node);
+    Object.defineProperty(node, "files", {
+      configurable: true,
+      value: [{ name: "ada.png", arrayBuffer: () => Promise.resolve(new Uint8Array([1]).buffer) }],
+    });
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    held.resolve(OUTCOME);
+    await settle();
+    expect(primary().disabled, "the slides that landed do not hold the picture").toBe(false);
+  });
+
   it("hands them to the merge, keyed by the name the file has on disk", async () => {
     await reachData();
     choose({ name: "ada.png", bytes: new Uint8Array([1]) }, { name: "grace.png", bytes: new Uint8Array([2]) });
@@ -3058,7 +3158,7 @@ describe("the pictures the user picked", () => {
     choose({ name: "ada.png" }, { name: "gone.png", refuse: true });
     await settle();
 
-    expect(said().join(" ")).toContain("1 of the 2 file(s) could not be read");
+    expect(said().join(" ")).toContain("1 of 2 files could not be read and was left out");
     expect(pane().textContent).toContain("1 of 2 matched. Missing: grace.png.");
   });
 

@@ -51,7 +51,7 @@ const snippet = `/*
  * SSF Merge — host probe
  *
  * Paste this whole file into a blank Script Lab snippet in PowerPoint and press
- * Run. It appends slides to the end of the current deck, asks seven questions,
+ * Run. It appends slides to the end of the current deck, asks its questions,
  * removes what it added, and prints a JSON block.
  *
  * COPY THAT JSON BACK. It is the answer sheet, and nothing in the add-in should
@@ -277,9 +277,10 @@ async function sweep(deckAtStart: number, added: number): Promise<string> {
  *
  * office-js#4272 reports a load of more than ~50 items answering SHORT on the
  * web, and a sibling add-in pages every collection read at 20 because of it.
- * This add-in loads the WHOLE deck's ids twice — once to pick the template
- * block's ids, once to turn a selection into slide numbers — and a mail-merge
- * template deck is exactly the kind that gets large.
+ * This add-in needs the WHOLE deck's ids twice, once to pick the template
+ * block's and once to turn a selection into slide numbers, and a mail-merge
+ * template deck is exactly the kind that gets large. It pages them; this asks
+ * whether it has to.
  *
  * Three facts, none inferable from the others:
  *
@@ -518,8 +519,8 @@ async function main() {
   answers.insertCollision = await insertDeck(COLLISION_DECK);
   // Only draws if this run has a slide of its own to draw on.
   answers.substring = await substringProbe((await slideCount()) > deckAtStart);
-  // How the deck's own id list behaves — the read this add-in does twice and
-  // pages nowhere. See deckReadProbe.
+  // How the deck's own id list behaves — the read this add-in does twice.
+  // See deckReadProbe.
   answers.deckRead = await deckReadProbe();
   // Whether an insert cares that a shape is selected. Asked, never worked
   // around: the workaround would be setSelectedShapes, which is the call with

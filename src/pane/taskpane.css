@@ -204,11 +204,11 @@ h1 {
 .rail li[data-status="done"] {
   background: var(--blue);
 }
+/* --head, which is navy on light and pale on dark by EITHER route to dark. A
+   rule for `data-theme="dark"` alone left the mark navy on near-black where the
+   host reports no theme and only the system is dark. */
 .rail li[data-status="current"] {
-  background: var(--navy);
-}
-:root[data-theme="dark"] .rail li[data-status="current"] {
-  background: #dce9f7;
+  background: var(--head);
 }
 
 p {
@@ -559,7 +559,7 @@ button.rows-toggle {
    and a half minutes, and a frozen "Merging…" for that long is
    indistinguishable from a pane that has wedged. */
 .inflight {
-  color: var(--muted, #605e5c);
+  color: var(--muted);
   font-style: italic;
 }
 
@@ -572,7 +572,7 @@ button.rows-toggle {
 
 .runlog summary {
   cursor: pointer;
-  color: var(--muted, #605e5c);
+  color: var(--muted);
   font-size: 12px;
   /* The same trade as `button.back`: 18px is the text and nothing else. */
   padding: 6px 0;
@@ -588,8 +588,8 @@ button.rows-toggle {
   font-family: Consolas, "Courier New", monospace;
   font-size: 11px;
   line-height: 1.45;
-  background: var(--surface, #faf9f8);
-  border: 1px solid var(--line, #edebe9);
+  background: var(--surface);
+  border: 1px solid var(--hair);
   border-radius: 4px;
   padding: 8px;
 }

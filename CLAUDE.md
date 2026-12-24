@@ -79,6 +79,12 @@ findings and exits 1.
   interaction was a keyboard one — without it every button reports no outline
   and the measurement answers "clean" because it never looked.
 
+**It also asks the browser which way up a photo lands.** The suite stubs the
+decoder, and the stub handed back stored pixels where every current browser
+hands back pixels it has already turned, so `upright` turned phone photos a
+second time with eleven tests green (found 2026-12-24). The oracle is the
+browser's own drawing of the original file.
+
 **A weekly job runs it** (`.github/workflows/pane-audit.yml`), because
 "somebody has to remember" is how the first two findings got in. Not a required
 check and deliberately not part of `test`: it needs a dev server and a browser,
@@ -564,7 +570,8 @@ learn to satisfy without meaning it. The honest fix is the heading.
 
 ## Open questions for the real host
 
-Milestone zero, and nothing should be built on a guess about any of them:
+Milestone zero. All five are answered, under "What THIS host answered" above, and
+they stay listed because a host can change its mind and the probe still asks:
 
 1. Does inserting a cloned slide with a **fresh** creation id avoid the
    `InvalidArgument` of office-js#6105?

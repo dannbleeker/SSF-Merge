@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { STEP_TITLE } from "../src/pane/steps.js";
+import { undoSummary } from "../src/pane/summary.js";
 
 /**
  * The lockstep guard.
@@ -250,6 +251,22 @@ describe("the documentation set is whole", () => {
       expect(anchors, `the manual links to #${link}, which is not a heading in it`).toContain(link);
     }
   });
+
+  it("splits no table row on the pipe inside a field", () => {
+    // GitHub cuts a table row at every bare `|`, inside backticks too, so
+    // `{{Photo|image}}` in a cell reads as two broken cells and the last column
+    // is dropped. `\\|` is the way to write one.
+    const rows = manual.split("\n").filter((line) => line.startsWith("|") && line.includes("{{"));
+    expect(rows.length, "the manual has no table row naming a field").toBeGreaterThan(2);
+    for (const row of rows) expect(row).not.toMatch(/\{\{[^}]*[^}\\]\|/);
+  });
+
+  it("quotes the take-back card in the words the card uses", () => {
+    const card = undoSummary(3, 11, 8).replace(/\.$/, "");
+    expect(card).toContain("9 to 11");
+    expect(manual.replace(/\s+/g, " ")).toContain(`*${card}*`);
+    expect(manual).toContain(`"${card}"`);
+  });
 });
 
 describe("the probe's question numbers", () => {
@@ -473,6 +490,25 @@ describe("the four pages the site is made of", () => {
       for (const m of html.matchAll(/property="og:(?:url|image)" content="([^"]*)"/g)) {
         expect(m[1], `${name} has a relative og URL`).toMatch(/^https:\/\//);
       }
+    }
+  });
+
+  it("prints its grey text dark enough to read on its background", () => {
+    // 4.5:1, WCAG AA for body text. The pane's audit never opens these pages.
+    const luminance = (hex: string): number => {
+      const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+        const x = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const name of PAGES) {
+      const colour = (token: string): number => {
+        const hex = new RegExp(`--${token}: (#[0-9a-f]{6});`).exec(site(name))?.[1];
+        expect(hex, `${name} has no --${token}`).toBeDefined();
+        return luminance(hex ?? "");
+      };
+      expect((colour("calm") + 0.05) / (colour("grey") + 0.05), name).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

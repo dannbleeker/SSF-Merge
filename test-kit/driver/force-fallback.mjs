@@ -30,11 +30,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import JSZip from "jszip";
 
 const IN = process.argv[2];
-const OUT = process.argv[3] ?? IN.replace(/\.pptx$/i, "") + "-fallback.pptx";
 if (!IN) {
   console.error("usage: force-fallback.mjs <in.pptx> [out.pptx]");
   process.exit(2);
 }
+const OUT = process.argv[3] ?? IN.replace(/\.pptx$/i, "") + "-fallback.pptx";
 
 /** The namespace a modern chart's Choice requires. */
 const CHARTEX = "http://schemas.microsoft.com/office/drawing/2015/9/8/chartex";

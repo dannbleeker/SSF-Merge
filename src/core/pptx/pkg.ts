@@ -65,6 +65,36 @@ function countable(n: number): boolean {
 /** PowerPoint's own numbering starts here, and ids below it are reserved. */
 const MIN_SLIDE_ID = 256;
 
+/** The content types of the parts one slide owns outright: its notes page and its comments, old and new. */
+const PER_SLIDE_TYPE = /\.(?:notesSlide|comments)\+xml$/i;
+
+/** And the folders PowerPoint keeps them in, for a package whose declaration is spelled another way. */
+const PER_SLIDE_PATH = /^ppt\/(?:notesSlides|comments)\/[^/]+\.xml$/i;
+
+/** PowerPoint 2010's extension namespace, where the thumbnail rail's sections live. */
+const P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+
+/**
+ * Take a removed slide out of the presentation's OTHER lists of slides.
+ *
+ * `<p:sldIdLst>` is the deck's order and not the only place a slide is named. A
+ * custom show lists its slides by RELATIONSHIP id, and a section lists its own
+ * by SLIDE id. Both survived the removal, so a deck with a custom show left the
+ * merge with `<p:sld r:id="rId7"/>` naming a relationship that had just been
+ * deleted — an unresolvable reference, which is what PowerPoint calls damaged.
+ */
+function forgetSlide(pres: Document, rId: string, slideId: string | null): void {
+  const shows = element(pres, P_NS, "custShowLst");
+  for (const entry of shows ? elements(shows, P_NS, "sld") : []) {
+    const named = entry.getAttributeNS(R_NS, "id") ?? entry.getAttribute("r:id");
+    if (named === rId) entry.parentNode?.removeChild(entry);
+  }
+  const sections = element(pres, P14_NS, "sectionLst");
+  for (const entry of sections ? elements(sections, P14_NS, "sldId") : []) {
+    if (entry.getAttribute("id") === slideId) entry.parentNode?.removeChild(entry);
+  }
+}
+
 export class Pkg {
   private readonly docs = new Map<string, Document>();
 
@@ -269,14 +299,9 @@ export class Pkg {
 
   /** The next free `ppt/media/imageN.<ext>`, across every extension. */
   nextMediaNumber(): number {
-    return nextFree(this.usedNumbers("media", /^ppt\/media\/image(\d+)\./));
+    return nextFree(this.usedNumbers("media", /^ppt\/media\/image(\d+)\./i));
   }
 
-  /**
-   * A parsed part, cached. Mutating the returned document is how a part is
-   * edited; `save` serialises every document handed out this way. Nothing else
-   * writes the same part, so the cache cannot go stale behind a caller.
-   */
   /**
    * The next free number for a family of parts named `<prefix>N<suffix>`.
    *
@@ -291,13 +316,16 @@ export class Pkg {
    * `nextNotesNumber` comment records, generalised so the next family cannot
    * repeat it.
    *
+   * Case-insensitive, because OPC part names are: `Chart2.xml` and `chart2.xml`
+   * are one name, and a package holding both is one a host refuses.
+   *
    * Never reuses a gap: the highest number plus one. Since the counters are
    * memoised (see `families`) that maximum is the highest this `Pkg` has SEEN,
    * not the highest currently in the package — a deleted part does not lower
    * it. Neither can collide; only one of them is "the next free number".
    */
   nextNumber(prefix: string, suffix = ".xml"): number {
-    const pattern = new RegExp(`^${escapeRegExp(prefix)}(\\d+)${escapeRegExp(suffix)}$`);
+    const pattern = new RegExp(`^${escapeRegExp(prefix)}(\\d+)${escapeRegExp(suffix)}$`, "i");
     return nextFree(this.usedNumbers(`${prefix}\u0000${suffix}`, pattern));
   }
 
@@ -326,6 +354,11 @@ export class Pkg {
     return read(parseXml(await this.text(path)));
   }
 
+  /**
+   * A parsed part, cached. Mutating the returned document is how a part is
+   * edited; `flush` serialises every document handed out this way. Nothing else
+   * writes the same part, so the cache cannot go stale behind a caller.
+   */
   async doc(path: string): Promise<Document> {
     const cached = this.docs.get(path);
     if (cached) return cached;
@@ -387,10 +420,16 @@ export class Pkg {
     if (max === undefined) {
       max = 0;
       for (const rel of elements(doc, PKG_REL_NS, "Relationship")) {
+        // `countable`, as every other counter here asks. Past 2^53 `max + 1` is
+        // `max` again, so `rId9007199254740992` had this answer an id already in
+        // the part — two relationships under one name, which is a deck
+        // PowerPoint calls damaged.
         const n = Number(/^rId(\d+)$/.exec(rel.getAttribute("Id") ?? "")?.[1] ?? 0);
-        if (n > max) max = n;
+        if (countable(n) && n > max) max = n;
       }
     }
+    // The one number left with nothing above it, refused as `nextFree` does.
+    if (!Number.isSafeInteger(max + 1)) throw new Error(`ssf-merge: ${path} has run out of relationship ids`);
     const id = `rId${max + 1}`;
     this.relHighWater.set(path, max + 1);
     const rel = doc.createElementNS(PKG_REL_NS, "Relationship");
@@ -401,15 +440,6 @@ export class Pkg {
     return id;
   }
 
-  /**
-   * Every package path a part relates to, one hop out.
-   *
-   * External targets are skipped: a hyperlink's `Target` is a URL and
-   * `resolveTarget` would answer a package path that does not exist.
-   *
-   * One hop is enough for what asks: a chart and a SmartArt diagram are both
-   * related directly from the slide that shows them.
-   */
   /**
    * A relationship target, in the spelling THIS package holds.
    *
@@ -424,6 +454,15 @@ export class Pkg {
     return asWritten !== decoded && this.has(asWritten) ? asWritten : decoded;
   }
 
+  /**
+   * Every package path a part relates to, one hop out.
+   *
+   * External targets are skipped: a hyperlink's `Target` is a URL and
+   * `resolveTarget` would answer a package path that does not exist.
+   *
+   * One hop is enough for what asks: a chart and a SmartArt diagram are both
+   * related directly from the slide that shows them.
+   */
   async relatedParts(ownerPart: string): Promise<string[]> {
     const path = Pkg.relsPathFor(ownerPart);
     if (!this.has(path)) return [];
@@ -535,10 +574,11 @@ export class Pkg {
    * mode is `SlideNotFound` and nothing inserted. Removing the slides here is
    * ours to get right and the suite can check it.
    *
-   * Five things reference a slide and all five go: the id list entry, the
-   * presentation relationship, the content-type override, its own
-   * relationships, and the part. A notes page belongs to exactly one slide, so
-   * it goes with it.
+   * Everything that references a slide goes: the id list entry, any custom show
+   * or section that lists it, the presentation relationship, the content-type
+   * override, its own relationships, and the part. What does NOT go here is
+   * another slide's hyperlink to this one: see `keepOnly` in `merge/links.ts`.
+   * A notes page belongs to exactly one slide, so it goes with it.
    *
    * So do its charts and its SmartArt, and those need a check rather than a
    * rule. Both used to be SHARED with every clone, so removing the template
@@ -564,6 +604,7 @@ export class Pkg {
       if (!rId) continue;
       if (targets.get(rId) !== slidePath) continue;
       sldId.parentNode?.removeChild(sldId);
+      forgetSlide(pres, rId, sldId.getAttribute("id"));
       const rels = await this.doc(Pkg.relsPathFor(PRESENTATION));
       for (const rel of elements(rels, PKG_REL_NS, "Relationship")) {
         if (rel.getAttribute("Id") === rId) rel.parentNode?.removeChild(rel);
@@ -600,10 +641,20 @@ export class Pkg {
         // presentation cannot open without. The output would be a file that
         // will not open, from a deck the user only had to be sent.
         //
-        // A notes page and a comment part live under `ppt/`, always. Anything
-        // resolving outside it is not what this loop collects, so it is left
-        // alone rather than removed.
+        // A notes page and a comment part live under `ppt/`, always. That was
+        // the whole of the check and it left everything ELSE under `ppt/` in
+        // reach: a notes relationship naming `/ppt/presentation.xml`, or a
+        // slide master, had that part deleted and the merge report success. So
+        // the part has to BE one as well. Its declared content type says so
+        // whatever it is called; the folder says so where the declaration
+        // cannot be matched to it, which is how a name with an escaped space
+        // reads. Left behind, a notes page is a part naming a slide that is gone.
         if (!related.startsWith("ppt/")) continue;
+        if (!PER_SLIDE_PATH.test(related) && !PER_SLIDE_TYPE.test((await this.contentTypeOf(related)) ?? "")) continue;
+        // A notes page names the slide it belongs to. One that names another is
+        // that slide's: a relationship to a notes page that did not exist when
+        // the deck was opened may by now lead to the one written for a copy.
+        if (await this.belongsToAnother(related, slidePath)) continue;
         await this.removePart(related);
       }
       // Read BEFORE the slide's own relationships go, because that is what
@@ -613,6 +664,18 @@ export class Pkg {
       for (const path of orphans) await this.removePart(path);
     }
     await this.removePart(slidePath);
+  }
+
+  /** Whether this part's own back-reference names a slide other than this one, and one that is here. */
+  private async belongsToAnother(part: string, slidePath: string): Promise<boolean> {
+    const relsPath = Pkg.relsPathFor(part);
+    if (!this.has(relsPath)) return false;
+    const owners = await this.peek(relsPath, (doc) =>
+      elements(doc, PKG_REL_NS, "Relationship")
+        .filter((r) => r.getAttribute("Type") === REL_TYPE.slide)
+        .map((r) => this.resolved(part, r.getAttribute("Target") ?? "")),
+    );
+    return !owners.includes(slidePath) && owners.some((owner) => this.has(owner));
   }
 
   /**
@@ -746,12 +809,6 @@ export class Pkg {
   }
 
   /**
-   * The next `ppt/slides/slideN.xml` number: the highest seen plus one.
-   *
-   * Never reuses a gap, and since the counter is memoised it does not go back
-   * down when a slide is removed either. See `families`.
-   */
-  /**
    * The next free `ppt/notesSlides/notesSlideN.xml` number.
    *
    * Its OWN counter, not the slide's. Part names in a package are arbitrary and
@@ -771,13 +828,17 @@ export class Pkg {
    * rather than assume it.
    */
   nextNotesNumber(): number {
-    let n = 1;
-    while (this.has(`ppt/notesSlides/notesSlide${n}.xml`)) n++;
-    return n;
+    return this.nextNumber("ppt/notesSlides/notesSlide");
   }
 
+  /**
+   * The next `ppt/slides/slideN.xml` number: the highest seen plus one.
+   *
+   * Never reuses a gap, and since the counter is memoised it does not go back
+   * down when a slide is removed either. See `families`.
+   */
   nextSlideNumber(): number {
-    return nextFree(this.usedNumbers("slides", /^ppt\/slides\/slide(\d+)\.xml$/));
+    return nextFree(this.usedNumbers("slides", /^ppt\/slides\/slide(\d+)\.xml$/i));
   }
 
   /**

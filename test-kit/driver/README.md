@@ -1,6 +1,6 @@
 # Driving the round in PowerPoint for the web
 
-Twelve small scripts that put the add-in through the kit's run in a real host,
+The small scripts that put the add-in through the kit's run in a real host,
 and check what came back. Built during the round of 2026-08-28, which found two
 defects with them ([#64](https://github.com/dannbleeker/SSF-Merge/pull/64),
 [#66](https://github.com/dannbleeker/SSF-Merge/pull/66)), and extended by the
@@ -22,7 +22,7 @@ one machine on one day does not belong in the repo.
 | `drive.mjs` | Stepwise driver for the page: `goto`, `shot`, `text`, `ui`, `frames`, `click`, `clicktext`, `mouseclick`, `press`, `fill`, `upload`, `eval`, `url`. |
 | `cdp-eval.mjs` | Evaluates JavaScript inside one CDP target, by URL substring. `list` prints the targets. |
 | `cdp-type.mjs` | Focuses an element and types into it with real key events; `insert` mode pastes. |
-| `cdp-key.mjs` | Sends real ArrowUp/ArrowDown/Enter to an element. What the pane's `<select>` needs — `.value` plus a `change` event does not move React. |
+| `cdp-key.mjs` | Sends real ArrowUp/ArrowDown/Enter to an element. What the pane's `<select>` needs — `.value` plus a `change` event does not move the pane. |
 | `cdp-setfile.mjs` | Puts local files on an `<input type=file>`, including one inside a nested frame. |
 | `close-popup.mjs` | Closes pages whose URL matches a substring. |
 | `close-browser.mjs` | Shuts the whole browser down through CDP `Browser.close`. Use it instead of killing the process. |
@@ -30,10 +30,10 @@ one machine on one day does not belong in the repo.
 | `upload-template.mjs` | Uploads a local file into the OneDrive folder currently on screen. |
 | `fetch-deck.mjs` | Downloads the open deck's bytes through the page's own session, and prints its slide count. `--expect-slides N` waits for OneDrive to commit rather than handing back last save. |
 | `verify-package.mjs` | Checks a merged deck, anchored per row to the slide's own title. Knows BOTH kit decks — fourteen checks for the main template, eight for the sunburst — understands a deck that still holds its template, and refuses a deck that is neither. |
-| `mutate.mjs` | Breaks a reference deck seven ways and asserts each is caught by its own guard — and refuses to count a guard whose check was already red. |
+| `mutate.mjs` | Breaks a reference deck one way per guard and asserts each is caught by its own guard — and refuses to count a guard whose check was already red. |
 | `decks.mjs` | Opens a deck in the round's OneDrive folder by name, by reading each row's item GUID and navigating to the editor URL. Clicking a row is unreliable in four different ways. The GUID is only in Edge's DOM, so ids are cached and reused in browsers that cannot read them. |
 | `browser.mjs` | Starts a browser on the persistent profile with CDP open on 9333 and leaves it running. `SSF_CHANNEL=chrome` picks Chrome instead of Edge; give it its own `SSF_PROFILE`, because the profile is what carries the signed-in session. `web-login.mjs` cannot: Playwright owns the browser it launches, so it dies when that script returns. Run this one first. |
-| `pane.mjs` | The vocabulary the rest of them are written in: `says`, `click`, `fill`, `until`, `controls`, `selectSlides`, `currentSlide`. Talks to each out-of-process iframe on its own websocket, goes through React's native value setter, and proves every action took before returning. |
+| `pane.mjs` | The vocabulary the rest of them are written in: `says`, `click`, `fill`, `until`, `controls`, `selectSlides`, `currentSlide`. Talks to each out-of-process iframe on its own websocket, goes through the native value setter, and proves every action took before returning. |
 | `shot.mjs` | Photographs the deck tab at an exact pixel size, hiding the account button and any developer add-in tab first, and throwing if it finds neither. |
 | `reset.mjs` | Undoes a merge and reloads the pane, so a second capture run starts where a stranger would. Proves the reload with a marker rather than announcing it. |
 | `listing-shots.mjs` | Walks all five pane steps against the demo deck and writes the five Marketplace screenshots. One command, unattended. |
@@ -91,7 +91,7 @@ no scrollbar to reveal them. Launch with `--force-device-scale-factor=1`. A CDP
 `Emulation` override does **not** survive, because it is cleared the moment the
 session detaches.
 
-**React ignores the native-setter trick in this pane.** Setting `.value` through
+**The native-setter trick did not work in this pane.** Setting `.value` through
 the prototype descriptor left Step 1's button disabled — the value changed and
 the state did not. Real key events work, which is what `cdp-type.mjs` sends. Use
 its `insert` mode for the pasted table: a typed Tab moves focus and a typed
@@ -125,7 +125,7 @@ The five below were found on 2026-08-30.
 
 **The `<select>` needs real keys, exactly like the text boxes did.** Setting
 `.value` and dispatching `change` on the blank-cell control moved the DOM and
-not React: the select read `skip` while the button still said "Add 6 slides".
+not the pane: the select read `skip` while the button still said "Add 6 slides".
 That looks precisely like the defect the round was sent to look for — a forecast
 that does not follow the control — and it is not one. `cdp-key.mjs` sends real
 ArrowDown keys, after which the line becomes "2 of 3 rows × 2 slides" and the
@@ -181,10 +181,10 @@ its own "unsupported chart type" message, so it reads the `mc:Choice` and never
 takes the fallback at all.
 
 **Clear the run crumb between experiments.** The pane keeps an interrupted-run
-record in `localStorage` under `ssf-merge.run.v1`. It is now keyed to the
+record in `localStorage` under `ssf-merge.run.v1:<document>`. It is keyed to the
 document, so it will not follow you to another deck — but re-running the same
 deck with a stale crumb still starts you in a recovery state. One line:
-`cdp-eval.mjs <pane-host> "localStorage.removeItem('ssf-merge.run.v1')"`.
+`cdp-eval.mjs <pane-host> "Object.keys(localStorage).filter(k => k.startsWith('ssf-merge.run.v1')).forEach(k => localStorage.removeItem(k))"`.
 
 ## The verifier is checked too
 

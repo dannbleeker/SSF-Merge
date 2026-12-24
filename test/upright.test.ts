@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { jpegOrientation } from "../src/core/image/orient.js";
 import { upright } from "../src/pane/upright.js";
 
 /**
@@ -97,6 +98,18 @@ describe("turning a photo that asks for it", () => {
     expect(Array.from(out), "the re-encoded bytes, not the originals").toEqual([1, 2, 3]);
   });
 
+  it("asks the browser for the pixels as stored, so it cannot turn them first", async () => {
+    // Chromium hands back a bitmap it has ALREADY turned when the bytes carry
+    // the tag, and turning that again lands the photo on its side. The stub
+    // above is handed stored dimensions either way, which is how this got past
+    // the suite; `scripts/pane-shots.mjs` asks a real browser.
+    const g = globalThis as Record<string, unknown>;
+    stubCanvas({ width: 1200, height: 800 });
+    await upright(read("orientation-6.jpg"));
+    const [blob] = (g.createImageBitmap as ReturnType<typeof vi.fn>).mock.calls[0] as [Blob];
+    expect(jpegOrientation(new Uint8Array(await blob.arrayBuffer()))).toBe(1);
+  });
+
   it("turns orientation 8 the other way", async () => {
     const { calls, made } = stubCanvas({ width: 1200, height: 800 });
     await upright(read("orientation-8.jpg"));
@@ -145,7 +158,7 @@ describe("the pane actually uses it", () => {
    */
   it("passes every picked file through upright", () => {
     const main = readFileSync("src/pane/main.ts", "utf8");
-    const line = main.split(/\r?\n/).find((l) => l.includes("images.set(file.name"));
+    const line = main.split(/\r?\n/).find((l) => l.includes("picked.set(file.name"));
     expect(line, "the picker no longer stores files this way; move this guard").toBeTruthy();
     expect(line, "picked bytes must be turned before they are held").toContain("upright(");
   });

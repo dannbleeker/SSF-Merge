@@ -61,7 +61,8 @@ describe("bounding a host call", () => {
     // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
     await withTimeout(Promise.reject({ code: 5010 }), 1000, "an insert").catch(() => undefined);
     const other = traceLog().entries.find((l) => l.message === "raised");
-    expect(typeof other?.data?.error, "still a string, whatever was thrown").toBe("string");
+    // `toBe("string")` was the whole of this, and "[object Object]" is one.
+    expect(other?.data?.error).toBe('{"code":5010}');
   });
 
   it("clears its timer when the work FAILS too", async () => {

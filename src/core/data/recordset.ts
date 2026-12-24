@@ -98,13 +98,6 @@ export function imageNamesIn(rows: Record<string, string>[], column: string): st
 }
 
 /**
- * Parse a pasted or uploaded table.
- *
- * Tab first, because the commonest input by far is a range copied out of Excel
- * and pasted into the pane, and that arrives tab-separated. Quoted fields are
- * honoured so a comma inside a company name does not split a row.
- */
-/**
  * The separators a paste can arrive with, in the order they are preferred.
  *
  * **Tab first**, because the commonest input by far is a range copied out of
@@ -218,6 +211,33 @@ function chooseDelimiter(src: string): string | undefined {
   return best?.d;
 }
 
+/**
+ * Whether the quote at `at` wraps a whole cell, rather than being its first
+ * character.
+ *
+ * It wraps one when the quote that closes it is followed by the end of the
+ * cell. A range copied out of Excel is not escaped unless a cell holds a line
+ * break or a tab, so `"Big" Jim` and a stray `"Big` arrive exactly as typed:
+ * taking the first as an opener lost its quotes, and taking the second as one
+ * swallowed every row below it. Spaces before the boundary are allowed because
+ * hand-written CSV has them.
+ *
+ * Two stray quotes that happen to pair up across cells still read as a wrapped
+ * cell. Nothing in the text tells those apart.
+ */
+function wrapsCell(src: string, at: number, d: string | undefined): boolean {
+  let i = at + 1;
+  for (; i < src.length; i++) {
+    if (src[i] !== '"') continue;
+    if (src[i + 1] !== '"') break;
+    i++;
+  }
+  if (i >= src.length) return false;
+  do i++;
+  while (src[i] === " ");
+  return i >= src.length || src[i] === "\n" || src[i] === d;
+}
+
 /** The whole parse, given the delimiter. Stops after `limit` rows when asked. */
 function splitOn(src: string, d: string | undefined, limit?: number): string[][] {
   const rows: string[][] = [];
@@ -236,7 +256,7 @@ function splitOn(src: string, d: string | undefined, limit?: number): string[][]
       } else cell += c;
       continue;
     }
-    if (c === '"' && cell === "") quoted = true;
+    if (c === '"' && cell === "" && wrapsCell(src, i, d)) quoted = true;
     else if (c === d) {
       row.push(cell);
       cell = "";
@@ -253,6 +273,13 @@ function splitOn(src: string, d: string | undefined, limit?: number): string[][]
   return rows;
 }
 
+/**
+ * Parse a pasted or uploaded table.
+ *
+ * Tab first, because the commonest input by far is a range copied out of Excel
+ * and pasted into the pane, and that arrives tab-separated. Quoted fields are
+ * honoured so a comma inside a company name does not split a row.
+ */
 export function parseDelimited(text: string, delimiter?: string): string[][] {
   const src = text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
   return splitOn(src, delimiter ?? chooseDelimiter(src));

@@ -15,7 +15,7 @@
  * that disagrees with what it claims to show.
  *
  * Wiring the manual to the audit's output would have coupled a document to a
- * tool whose whole point is to grow — 172 shots today — and would have put the
+ * tool whose whole point is to grow, and would have put the
  * manual's pictures behind a script that deliberately fails.
  *
  *   npx vite --port 5199 --strictPort &

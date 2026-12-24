@@ -17,6 +17,7 @@ import JSZip from "jszip";
 import { prepareBlock } from "../src/core/merge/prepare.js";
 import { buildPlan } from "../src/core/merge/plan.js";
 import { runPlan } from "../src/core/merge/run.js";
+import { fieldsIn, mergeDocument } from "../src/core/merge/text.js";
 import { toRecordSet } from "../src/core/data/recordset.js";
 import { Pkg } from "../src/core/pptx/pkg.js";
 import { REL_TYPE } from "../src/core/pptx/parts.js";
@@ -80,6 +81,29 @@ describe("a chart on a merged slide", () => {
     const chart = (await related(zip, "ppt/slides/slide2.xml", "/chart"))[0] ?? "";
     const cache = elements(parseXml((await zip.file(chart)?.async("string")) ?? ""), C_NS, "strCache");
     expect(cache.flatMap((c) => elements(c, C_NS, "v").map((v) => v.textContent))).toEqual(["Nordics", "Other"]);
+  });
+
+  it("fills category labels on two levels, and data labels taken from cells", () => {
+    // Neither is in a `<c:strCache>`, and both are drawn on the slide.
+    const pt = (text: string) => `<c:pt idx="0"><c:v>${text}</c:v></c:pt>`;
+    const doc = parseXml(
+      `<c:ser xmlns:c="${C_NS}" xmlns:c15="http://schemas.microsoft.com/office/drawing/2012/chart">` +
+        `<c:cat><c:multiLvlStrRef><c:f>Sheet1!$A$2:$B$2</c:f><c:multiLvlStrCache><c:ptCount val="1"/>` +
+        `<c:lvl>${pt("{{City}}")}</c:lvl><c:lvl>${pt("{{Region}}")}</c:lvl>` +
+        `</c:multiLvlStrCache></c:multiLvlStrRef></c:cat>` +
+        `<c:val><c:numRef><c:numCache>${pt("{{Region}}")}</c:numCache></c:numRef></c:val>` +
+        `<c:extLst><c:ext><c15:datalabelsRange><c15:f>Sheet1!$D$2</c15:f>` +
+        `<c15:dlblRangeCache><c:ptCount val="1"/>${pt("in {{Region}}")}</c15:dlblRangeCache>` +
+        `</c15:datalabelsRange></c:ext></c:extLst></c:ser>`,
+    );
+    expect(fieldsIn(doc).sort()).toEqual(["City", "Region"]);
+    expect(mergeDocument(doc, (name) => (name === "City" ? "Aarhus" : "Nordics"))).toBe(3);
+    expect(elements(doc, C_NS, "v").map((v) => v.textContent)).toEqual([
+      "Aarhus",
+      "Nordics",
+      "{{Region}}",
+      "in Nordics",
+    ]);
   });
 
   it("leaves a number cache alone, even when somebody has put a field in one", async () => {
@@ -371,29 +395,6 @@ describe("a workbook a generator wrote", () => {
   });
 });
 
-/**
- * A part whose NAME needs a percent escape.
- *
- * A relationship `Target` is a URI reference, so a part called `my chart.xml`
- * is written `../charts/my%20chart.xml`; a zip entry name is the literal name.
- * The two only meet if the resolver decodes, and it did not — so `pkg.has`
- * answered no for a part that is right there, and every pass that asks it
- * stepped over the chart in silence.
- *
- * `cloneSlideGraphics` is where that costs the deck. It skips what it cannot
- * find, so every merged copy keeps the TEMPLATE's chart relationship, and all
- * of them show the last record's labels — the shared-part defect this project
- * has now found for notes pages, comments, charts and diagrams.
- */
-/**
- * Reading a workbook the way it describes itself.
- *
- * Driven directly rather than through a merge, because two of its rules cannot
- * be reached from a package this project can author: a workbook whose main part
- * is not `xl/workbook.xml`, and one that declares two sheets under one title.
- * A rule no test can drive is a rule nobody can check — and a mutation sweep
- * proved both were exactly that.
- */
 describe("one unparseable part inside an otherwise good workbook", () => {
   /**
    * A template arrives from wherever the user got it, and a workbook it carries
@@ -450,6 +451,7 @@ describe("an embedded workbook that would inflate to gigabytes", () => {
    * behind it could not be opened — a sentence the user can act on, where a
    * frozen tab is not.
    */
+
   /**
    * A real deflated workbook, small on disk and large inflated.
    *
@@ -492,6 +494,27 @@ describe("an embedded workbook that would inflate to gigabytes", () => {
     expect(withinInflatedBudget(zip, 100_000), "the picture is not counted").toBe(true);
   });
 
+  it("reads no part the budget did not count", async () => {
+    // The workbook names its own parts, so a bomb called `data.bin` was
+    // inflated in full and weighed by nothing.
+    const book = new JSZip();
+    book.file(
+      "xl/workbook.xml",
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    );
+    book.file(
+      "xl/_rels/workbook.xml.rels",
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="data.bin"/>` +
+        `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="strings.bin"/></Relationships>`,
+    );
+    book.file("xl/data.bin", "a".repeat(200_000));
+    book.file("xl/strings.bin", "a".repeat(200_000));
+    const parts = await workbookParts(book);
+    expect(parts.sheets).toEqual([]);
+    expect(parts.sharedStrings).toBeUndefined();
+  });
+
   it("and an ordinary one is not refused", async () => {
     // The other half, because a budget that refuses everything is not a budget.
     // At the REAL budget, which is what ships.
@@ -504,6 +527,15 @@ describe("an embedded workbook that would inflate to gigabytes", () => {
   });
 });
 
+/**
+ * Reading a workbook the way it describes itself.
+ *
+ * Driven directly rather than through a merge, because two of its rules cannot
+ * be reached from a package this project can author: a workbook whose main part
+ * is not `xl/workbook.xml`, and one that declares two sheets under one title.
+ * A rule no test can drive is a rule nobody can check — and a mutation sweep
+ * proved both were exactly that.
+ */
 describe("workbookParts", () => {
   const REL = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"';
   const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
@@ -574,6 +606,20 @@ describe("workbookParts", () => {
   });
 });
 
+/**
+ * A part whose NAME needs a percent escape.
+ *
+ * A relationship `Target` is a URI reference, so a part called `my chart.xml`
+ * is written `../charts/my%20chart.xml`; a zip entry name is the literal name.
+ * The two only meet if the resolver decodes, and it did not — so `pkg.has`
+ * answered no for a part that is right there, and every pass that asks it
+ * stepped over the chart in silence.
+ *
+ * `cloneSlideGraphics` is where that costs the deck. It skips what it cannot
+ * find, so every merged copy keeps the TEMPLATE's chart relationship, and all
+ * of them show the last record's labels — the shared-part defect this project
+ * has now found for notes pages, comments, charts and diagrams.
+ */
 describe("a chart part whose name needs a percent escape", () => {
   it("still gets its own copy per merged slide", async () => {
     const deck = await makeDeck([{ paragraphs: [["{{Region}}"]], chart: { title: "{{Region}}" } }]);

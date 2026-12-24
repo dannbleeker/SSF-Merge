@@ -18,7 +18,7 @@
  * exactly as it arrived. A photo the wrong way up is a bad merge; a merge that
  * stops because a canvas was unavailable is a worse one.
  */
-import { correctionFor, jpegOrientation, needsTurning } from "../core/image/orient.js";
+import { asStored, correctionFor, jpegOrientation, needsTurning } from "../core/image/orient.js";
 
 /** Whether this environment can turn pixels at all. */
 function canDraw(): boolean {
@@ -62,11 +62,10 @@ export async function upright(bytes: Uint8Array): Promise<Uint8Array> {
 
   const { rotate, flip, swapsAxes } = correctionFor(orientation);
   try {
-    // `.slice()` rather than the array itself: a `Uint8Array` may sit over a
-    // `SharedArrayBuffer`, which is not a `BlobPart`, and the copy is the one
-    // way to say "plain ArrayBuffer" that both tsc and the linter accept. It is
-    // one copy per picked file, against a decode and a re-encode either side.
-    const bitmap = await createImageBitmap(new Blob([bytes.slice()], { type: "image/jpeg" }));
+    // `asStored`, because a browser that honours the tag has already turned the
+    // bitmap it hands back, and the turn below would then be a second one. It
+    // is also a copy over a plain ArrayBuffer, which is what a `BlobPart` is.
+    const bitmap = await createImageBitmap(new Blob([asStored(bytes)], { type: "image/jpeg" }));
     const width = swapsAxes ? bitmap.height : bitmap.width;
     const height = swapsAxes ? bitmap.width : bitmap.height;
 

@@ -15,6 +15,7 @@
  * fill mode is ours to write, and `<a:blipFill>` states it directly.
  */
 import { A_NS, P_NS, R_NS, child } from "../pptx/xml.js";
+import { coverSrcRect, containFillRect, NO_INSET, type FillMode, type Inset } from "./fill.js";
 
 /**
  * Every ELEMENT child, whatever its name.
@@ -31,7 +32,6 @@ function allChildren(parent: Element): Element[] {
   }
   return out;
 }
-import { coverSrcRect, containFillRect, NO_INSET, type FillMode, type Inset } from "./fill.js";
 
 /** Where a shape's own size comes from, when it states one. */
 export interface Box {

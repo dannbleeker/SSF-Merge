@@ -8,7 +8,7 @@ PowerPoint for the WEB; it cannot drive desktop PowerPoint, and the pane is a
 cross-origin iframe. What the browser half is really for is producing the merged
 deck; the verdict comes from the file.
 
-**There is already a driver: `test-kit/driver/`.** Eleven scripts that sideload
+**There is already a driver: `test-kit/driver/`.** Scripts that sideload
 the add-in, drive the pane, pull the merged deck out of the browser and check the
 package — plus a README naming the traps that cost the last round hours, several
 of which look like your own mistake when you hit them. Read it before writing
@@ -42,20 +42,17 @@ working around it.
 1. `npx vitest run test/test-kit.test.ts`. If it fails, stop — the checkout is
    the problem, not the host.
 
-2. Prepare the template. Open test-kit/SSF-Merge-test-template.pptx and add the
-   SmartArt on slide 3 as docs/TEST-KIT.md describes (Insert > SmartArt >
-   Process > Basic Process, three boxes reading `{{Name}}`, `{{Region}}` and
-   `Renewal {{Renewal|date:d MMM}}`, then delete the grey box). If you cannot
-   author SmartArt from a script — you probably cannot — say so and ask me to do
-   this one step by hand. It is thirty seconds and it is the whole SmartArt test.
+2. Work on a copy of test-kit/SSF-Merge-test-template.pptx. There is nothing to
+   add to it: the SmartArt on slide 3 is already there, authored in desktop
+   PowerPoint. Do not re-author it.
 
 3. Drive the add-in. Two routes; take the first that works and say which.
 
    a) PowerPoint for the web, with Playwright. Upload the template to OneDrive,
       open it in the editor, sideload the add-in, and drive the pane: block 2 to
       3, paste test-kit/data.txt, choose the three PNGs in the picture picker,
-      merge. The pane is a cross-origin iframe — expect to need frameLocator,
-      and expect the file input to want setInputFiles on the iframe's own input.
+      merge. The pane is a cross-origin iframe — Playwright does not reach it over
+      CDP, so use the scripts in test-kit/driver/, which talk to it directly.
       Save my session state to avoid logging in every run.
    b) Desktop PowerPoint, by hand. If the web route costs more than about thirty
       minutes, stop and hand me a numbered click-list instead. A round done by a
@@ -71,7 +68,7 @@ working around it.
 
    `node test-kit/driver/verify-package.mjs <deck.pptx>` already does this and
    prints a table. Run `node test-kit/driver/mutate.mjs` first if you intend to
-   trust its verdict — it breaks a reference deck six ways and checks each is
+   trust its verdict — it breaks a reference deck one way per guard and checks each is
    caught, and it has found three bugs in the verifier itself. Extend it rather
    than starting over. What it asserts:
    - the package agrees with itself: every relationship target resolves, no
@@ -98,9 +95,10 @@ working around it.
      chart from that workbook when Excel closes, so this is where a half-merge
      shows itself.
    - look at the pictures. The frame is wider than it is tall, so ada.png (wide)
-     should keep all four yellow corner dots, grace.png (tall) should lose the
-     top and bottom pair. Circles must still be circles — ovals mean it
-     stretched, background bands mean it letterboxed.
+     should show its white border top and bottom only, grace.png (tall) and
+     alan.png (square) left and right only. All four yellow dots should be on
+     all three, and round — ovals mean it stretched, background bands mean it
+     letterboxed.
 
 7. The second deck, which takes about thirty seconds. test-kit/modern-chart.pptx
    is one slide holding a SUNBURST written by real PowerPoint — a chartEx part,
@@ -135,9 +133,10 @@ then the browser automation is the wrong tool and the click-list is the right
 one. The web host is worth testing too; it is just a different host, and this
 project's notes are full of ways the two differ.
 
-**The task pane is a cross-origin iframe.** Playwright can reach into it with
-`frameLocator`, and the file picker needs `setInputFiles` against the input
-inside that frame. Both work; neither is quick to get right the first time.
+**The task pane is a cross-origin iframe.** Playwright does not reach it over CDP, so
+the scripts in `test-kit/driver/` open their own connection to it:
+`cdp-eval.mjs` to read it, `cdp-type.mjs` and `cdp-key.mjs` for its controls,
+and `cdp-setfile.mjs` for the picture picker.
 
 **Sideloading is the fiddly part.** The add-in is hosted at
 `ssf-merge.struktureretsundfornuft.dk`, and getting the manifest into a

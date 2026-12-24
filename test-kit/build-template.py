@@ -13,9 +13,10 @@ real-host round is to test the engine against parts somebody ELSE authored. A
 chart this repo's own fixture builder wrote would test my writer against my
 reader and prove nothing about PowerPoint.
 
-The SmartArt is the one thing left for the user to add in PowerPoint, because
-nothing here can author one — and a PowerPoint-authored diagram is the stronger
-test anyway.
+Running this OVERWRITES the committed template, SmartArt included. That diagram
+was authored in PowerPoint on 2026-08-30, because nothing here can author one,
+and it has to be added again by hand afterwards: `docs/TEST-KIT.md` says how,
+and which mistake to check for.
 """
 
 import os

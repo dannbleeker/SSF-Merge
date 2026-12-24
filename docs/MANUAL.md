@@ -153,8 +153,8 @@ as fresh as the last read.
 
 Under **On the slides now** is what the pane actually found. Three plain chips
 means every placeholder has a column behind it. If it finds nothing at all,
-check the braces: it looks for two plain `{` characters, so a single brace, a
-gap between them, or a placeholder split by an autocorrect will not be seen.
+check the braces: it looks for two plain `{` characters, so a single brace, or
+a gap between the two, will not be seen.
 
 ### Step 4 — Preview
 
@@ -191,7 +191,7 @@ Press it.
 
 ### What you get
 
-![Step 5 after the merge: "3 slides added after slide 8 · 9 placeholders filled", and an orange card reading "Remove slides 9 to 11, which this merge added"](images/step-5-done.png)
+![Step 5 after the merge: "3 slides added after slide 8 · 9 placeholders filled", and an orange card reading "Remove slides 9 to 11 from this merge"](images/step-5-done.png)
 
 Slides 9, 10 and 11 are Ada, Grace and Katherine. The line above says what
 happened — the count of slides *and* the count of placeholders actually filled,
@@ -202,8 +202,8 @@ names do not match the column headers.
 Your template is untouched, on slide 3, exactly as you left it. Change a row
 and run the whole thing again.
 
-The card names the slides it would take — *Remove slides 9 to 11, which this
-merge added* — and the button under it reads **Remove these slides**. It is
+The card names the slides it would take — *Remove slides 9 to 11 from this
+merge* — and the button under it reads **Remove these slides**. It is
 still there if you close the pane and reopen it.
 
 **It only removes slides this merge made.** The card works out which slides to
@@ -438,7 +438,7 @@ autocorrect produces.
 
 ## Pictures
 
-A cell can name a picture file — `ada.png`, `photos\\ada.PNG` — and the field
+A cell can name a picture file — `ada.png`, `photos\ada.PNG` — and the field
 that reads it fills a **shape** rather than writing the file name as text.
 
 Draw a rectangle on the template where the picture belongs, put
@@ -478,7 +478,7 @@ holding a URL is matched by the file name at the end of it, so
 `https://intranet/photos/ada.png` finds the `ada.png` you picked — and finds
 nothing at all if you did not pick it.
 
-**Matching is by file name, ignoring folders and case.** `Photos\\ada.PNG` in
+**Matching is by file name, ignoring folders and case.** `Photos\ada.PNG` in
 the sheet finds `ada.png` from the picker. The pane says how many of the
 pictures the data asks for it has in hand, and names the ones it has not — pick
 those too, or leave them: a row whose picture is missing keeps its placeholder,
@@ -502,9 +502,9 @@ button; the fix is to rename the files so they differ.
 
 | Written | What you get |
 | --- | --- |
-| `{{Photo|image}}` | The shape filled edge to edge. The picture is centred and the overflowing edges are cut off |
-| `{{Photo|image-fit}}` | The whole picture inside the shape, with empty bands on two sides |
-| `{{Photo|image-stretch}}` | The picture squashed to the shape's proportions |
+| `{{Photo\|image}}` | The shape filled edge to edge. The picture is centred and the overflowing edges are cut off |
+| `{{Photo\|image-fit}}` | The whole picture inside the shape, with empty bands on two sides |
+| `{{Photo\|image-stretch}}` | The picture squashed to the shape's proportions |
 
 `image` is the one to reach for. A page of portraits at the same size reads as a
 page of portraits; the same pictures letterboxed read as a page of different
@@ -801,7 +801,7 @@ the data, and step 3 hands you a button per column.
 list of fields is as old as the last read — which is why step 3's button reads
 **Check the slides for fields** and pressing it looks again.
 
-Three things about it are deliberate and worth knowing.
+A few things about it are deliberate and worth knowing.
 
 **Exactly one filled button per screen, always last, and it names what it does
 with the number in it.** "Add 720 slides" is a statement you can check against
@@ -881,12 +881,14 @@ a short merge is easy to miss until somebody reads slide 141.
 removes the slides the deck actually gained, not the number the merge was
 aiming for, so there is nothing left stranded.
 
+The preview can be cut short the same way. The pane says so and still offers
+**Remove the preview**, which takes back the slides that did arrive.
+
 ## Taking a merge back
 
-After a merge lands, the pane offers **"Remove slides 13 to 732, which this
-merge added"**. It names the slides rather than saying "undo", because it is
-deleting part of your presentation and you should be able to check before
-pressing.
+After a merge lands, the pane offers **"Remove slides 13 to 732 from this
+merge"**. It names the slides rather than saying "undo", because it is deleting
+part of your presentation and you should be able to check before pressing.
 
 It works by POSITION, not by looking the slides up: a slide a run has just
 added cannot be found by id on PowerPoint for the web. The sweep is clamped so
@@ -1038,8 +1040,8 @@ the merge itself included — goes straight to the whole file. Close and reopen
 the pane to try the faster read again, for instance after making the deck
 smaller.
 
-The last of those is worth knowing about, because it is the one that changes
-what a button does rather than whether it is there. Below 1.3 the undo cannot
+The slide tags are worth knowing about, because they are the one of the three
+that changes what a button does rather than whether it is there. Below 1.3 the undo cannot
 ask a slide whether this merge made it. The first press falls back to what it
 can prove from the deck's size; a second press takes nothing, and the card is
 withdrawn rather than left offering a removal that cannot happen — see
@@ -1103,8 +1105,8 @@ each merged copy replaces it with a short notice saying the chart needs a newer
 PowerPoint. Anything from 2016 onwards, and the web, draw the real chart and
 never see the notice.
 
-**What is merged**: the chart title, axis titles, data labels, the category and
-series NAMES, and every SmartArt box. The workbook behind the chart is merged
+**What is merged**: the chart title, axis titles, data labels (the ones taken from
+cells too), the category and series NAMES, and every SmartArt box. The workbook behind the chart is merged
 too, so the labels are still right if you click Edit Data on a merged slide.
 
 **A callout or a text box drawn on the chart is merged as well.** PowerPoint
@@ -1118,7 +1120,7 @@ the sheet and into the chart itself — so the bars differ per recipient, and Ed
 Data still agrees with what is drawn.
 
 There is no separate syntax for it: a value cell holds the same `{{Column}}` as
-anything else. Two things are worth knowing.
+anything else. A few things are worth knowing.
 
 - **A format is ignored in a value cell.** `{{Revenue|number:0}}` in a title
   reads `1 250 000`; in a value cell that string plots nothing, so the raw
@@ -1169,6 +1171,12 @@ so once. Only the chart's Edit Data will still show your placeholders.
   instead.** See "Modern charts" above: those versions cannot draw one at all,
   and what they fall back to is a picture this add-in cannot redraw for each
   row. Anything newer shows the chart itself.
+- **A link to a slide outside the block is taken off.** A link between two
+  slides that repeat together leads to the same row's copy. A link to any other
+  slide of your deck cannot survive, because a slide cannot be linked to a deck
+  it has not been added to yet; its text or shape stays, without the link. The
+  same goes for a link to a conditional slide that row did not get. The line
+  that reports the merge says how many went. Web links are untouched.
 - **A merged slide moved into another deck cannot be taken back by undo.** The
   offer is scoped to the presentation the merge ran in, and inside it the sweep
   works by position, so a slide that has been cut and pasted somewhere else is

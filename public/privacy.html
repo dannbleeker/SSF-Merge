@@ -26,7 +26,7 @@
     --blue: #2b6cb0;
     --orange: #ed8936;
     --ink: #1a202c;
-    --grey: #6b7280;
+    --grey: #5b6672;
     --calm: #edf2f7;
     --hair: #cbd5e0;
   }
@@ -59,6 +59,7 @@
   code {
     font-family: Consolas, "Cascadia Mono", monospace;
     font-size: .95em;
+    overflow-wrap: anywhere;
     background: #fff;
     border: 1px solid var(--hair);
     border-radius: 3px;
@@ -72,7 +73,7 @@
 <main>
   <span class="tick"></span>
   <h1>Privacy policy</h1>
-  <p class="updated">SSF Merge · last updated 30 August 2026</p>
+  <p class="updated">SSF Merge · last updated 24 December 2026</p>
 
   <p class="lede">SSF Merge does not collect, store, transmit or share any of your data. It has no
     server, no account, no analytics and no telemetry. Everything it does happens inside the
@@ -104,13 +105,16 @@
     could not identify you, or a presentation you have merged, if we were asked to.</p>
 
   <h2>What is stored on your device</h2>
-  <p>SSF Merge stores <strong>one small record</strong> in your browser's local storage, named
+  <p>SSF Merge stores <strong>one small record for each presentation you merge in</strong>, for at
+    most eight presentations, in your browser's local storage. Their names begin with
     <code>ssf-merge.run.v1</code>.</p>
-  <p>It holds only what is needed to undo a merge that was interrupted: how many slides the
-    presentation had, how many were added, an internal identifier for the run, the date, and which
-    document the merge was run against. It contains none of your merged content, none of your pasted
-    rows, and no personal information. It stays on your device, is never transmitted, and is cleared
-    once the merge finishes or the slides are taken back.</p>
+  <p>A record holds only what is needed to take a merge back: how many slides the presentation had,
+    how many were added, an internal identifier for the run, the date, whether you have already tried
+    to take the slides back, and the address of the presentation as PowerPoint reports it, so that a
+    record is never applied to a different one. That address can include a file or folder name. The
+    record contains none of your merged content and none of your pasted rows. It stays on your device
+    and is never transmitted. It is cleared when the merged slides are taken back, or when newer
+    records replace it, and clearing your browser's data removes it at any time.</p>
 
   <h2>Third parties</h2>
   <p>We send your data to no third party, because we send it nowhere at all.</p>

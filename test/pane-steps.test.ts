@@ -331,6 +331,14 @@ describe("reading the two slide-number boxes", () => {
      * count — and sending somebody to check a thing that is already right is
      * the same defect as no message at all.
      */
+    // And one that IS countable. Nine billion passed every check above it, and
+    // the pane then listed the block slide by slide.
+    const listed = readBlockDraft({ from: "1", to: "9000000000" }, 12);
+    expect(listed.block).toBeNull();
+    expect(listed.why).toContain("bigger number than a deck can have slides");
+    // Merely past the end is still advice.
+    expect(readBlockDraft({ from: "1", to: "40" }, 12).block).toEqual({ from: 1, to: 40 });
+
     const read = readBlockDraft({ from: "1", to: "1000000000000000000000" });
     expect(read.block, "a block this wide takes the pane down when it is used").toBeNull();
     expect(read.why).toContain("1000000000000000000000");

@@ -7,6 +7,81 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed — phone photos could come out turned the wrong way
+
+A photo that a phone stores on its side was turned twice, once by the browser
+the pane runs in and once by the add-in, so a portrait picture could land on its
+side or upside down. It is turned once now, whichever browser it is. The
+two mirrored quarter-turns some scanners write were the wrong way round as well.
+
+### Fixed — a cell that starts with a quotation mark could take the rest of the table with it
+
+A cell such as `"Big Jim`, with a quotation mark nobody closed, swallowed every
+row below it, and `"Big" Jim` lost its quotation marks on the slide. Both arrive
+as they are in your sheet now. A cell wrapped in quotation marks from end to end
+is still read the way a .csv file means it.
+
+### Fixed — a template with links between its slides made a deck PowerPoint had to repair
+
+If a shape or some text in your template jumped to another slide, every merged
+slide carried a link to a slide that was no longer in the file. A link between
+two slides that repeat together now leads to the same row's copy: Ada's contents
+slide opens Ada's detail slide. A link to a slide outside the block is taken off
+and its text stays, because a merged slide cannot be linked to a slide in the
+deck it is being added to. The merge says how many links it took off.
+
+### Fixed — Edit Data on a merged chart could open with "We found a problem with some content"
+
+PowerPoint lays a table over a chart's data sheet, and the table repeats the
+column headers. With a field in a header, such as `{{Region}}` as a series name,
+the merge filled the cell and not the table, and Excel offered to repair the
+workbook. Both are filled now. Where two headers come out the same, or one comes
+out blank, the table is removed and the cells keep exactly what your data says.
+
+### Fixed — chart text and figures that stayed on the template's
+
+- Where several series read the same cells, every series gets the row's figure. A
+  scatter chart's series share their X values, and only the first one moved.
+- Category labels on more than one level, and data labels taken from cells
+  ("Value From Cells"), are filled on the chart. Only the data sheet was.
+- A series hidden with the chart's own filter is filled like the rest. It was
+  reported as data that could not be read.
+
+### Fixed — smaller things found in the same sweep
+
+- The mark for the step you are on shows on a dark system where PowerPoint
+  reports no theme of its own. It was navy on near-black.
+- The grey text on the site's four pages, privacy policy included, is dark enough
+  to read comfortably, and no page scrolls sideways on a narrow phone.
+- The manual's table of picture fits shows the three fields again. They came out
+  cut in half on GitHub.
+- A space typed after `date:` is no longer printed: `{{Start|date: d MMM}}`.
+- When PowerPoint takes only part of the preview, the pane offers to remove the
+  slides that did arrive. It used to tell you to take them back and give you
+  nothing to press.
+- If PowerPoint never answers when you press a column to insert it, the columns
+  can be pressed again after fifteen seconds. They used to stay dead until the
+  pane was reopened.
+- A presentation with custom shows or sections no longer leaves the merge naming
+  slides that have been removed from it.
+- Choosing pictures twice in quick succession keeps both sets, and choosing them
+  while a merge is running lets you merge again with them.
+- A slide number in the billions is refused at once. It used to freeze the pane.
+- When PowerPoint breaks off while handing over the file, the pane says why
+  straight away instead of waiting ninety seconds and giving up.
+- The run record names what PowerPoint raised where it used to say
+  `[object Object]`, and its frame is no longer light on the dark theme.
+- The privacy page said one record is kept on your device and that it goes when a
+  merge finishes. There is one per presentation, for at most eight, kept until
+  the slides are taken back. It now also says the record holds the
+  presentation's address.
+
+### Security — a crafted presentation could make a merge delete parts it needs
+
+Two holes in what the merge trusts a presentation to say about itself, and two
+in this project's own workflows. All are in `SECURITY.md`, under the sweep of
+2026-12-24.
+
 ### Sibling watch — two more findings triaged, no exposure
 
 office-js#7098 (`setSelectedShapes` hangs on the web) and #7111
