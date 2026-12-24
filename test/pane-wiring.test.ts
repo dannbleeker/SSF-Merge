@@ -2883,7 +2883,7 @@ describe("a run the pane never came back from", () => {
 
     const text = pane().textContent ?? "";
     expect(text, "said nothing about the run that died").toContain("did not finish");
-    expect(text).toContain("4 slide(s) before it");
+    expect(text).toContain("4 slides before it");
     expect(text).toContain("16");
     // Told, never offered. There is deliberately no assertion here that the
     // undo card is absent: it is drawn on the merge step and this is the
@@ -3104,7 +3104,7 @@ describe("the pictures the user picked", () => {
     choose({ name: "ada.png" }, { name: "gone.png", refuse: true });
     await settle();
 
-    expect(said().join(" ")).toContain("1 of the 2 file(s) could not be read");
+    expect(said().join(" ")).toContain("1 of 2 files could not be read and was left out");
     expect(pane().textContent).toContain("1 of 2 matched. Missing: grace.png.");
   });
 

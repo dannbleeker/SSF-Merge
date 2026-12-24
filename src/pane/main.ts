@@ -653,7 +653,9 @@ async function takeImages(files: FileList | null): Promise<void> {
     // disarmed button goes with it — the rule every other edit here follows.
     changedSinceMerge: true,
     ...(refused > 0
-      ? { notice: `${refused} of the ${files.length} file(s) could not be read and were left out.` }
+      ? {
+          notice: `${refused} of ${plural(files.length, "file")} could not be read and ${refused === 1 ? "was" : "were"} left out.`,
+        }
       : held > 0
         ? // Said only when there was something to add TO, because a reader who
           // expects the picker to replace needs telling once that it did not.
@@ -1628,7 +1630,7 @@ void Office.onReady(() => {
           ...state,
           notice:
             `A merge from ${crumb.startedAt.slice(0, 10)} did not finish — the pane closed while PowerPoint was ` +
-            `taking the slides. Your deck had ${crumb.deckAtStart} slide(s) before it and has ${deckSize ?? "an unknown number of"} now` +
+            `taking the slides. Your deck had ${plural(crumb.deckAtStart, "slide")} before it and has ${deckSize ?? "an unknown number of"} now` +
             `${grew > 0 ? `, so ${grew} may be from that run` : ""}. Check the end of the deck.`,
         };
         // Said once. There is no action attached to it, so leaving the crumb

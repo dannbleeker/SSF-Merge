@@ -14,7 +14,7 @@ slide carried a link to a slide that was no longer in the file. A link between
 two slides that repeat together now leads to the same row's copy: Ada's contents
 slide opens Ada's detail slide. A link to a slide outside the block is taken off
 and its text stays, because a merged slide cannot be linked to a slide in the
-deck it is being added to.
+deck it is being added to. The merge says how many links it took off.
 
 ### Fixed — Edit Data on a merged chart could open with "We found a problem with some content"
 

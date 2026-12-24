@@ -68,6 +68,9 @@ const MIN_SLIDE_ID = 256;
 /** The content types of the parts one slide owns outright: its notes page and its comments, old and new. */
 const PER_SLIDE_TYPE = /\.(?:notesSlide|comments)\+xml$/i;
 
+/** And the folders PowerPoint keeps them in, for a package whose declaration is spelled another way. */
+const PER_SLIDE_PATH = /^ppt\/(?:notesSlides|comments)\/[^/]+\.xml$/i;
+
 /** PowerPoint 2010's extension namespace, where the thumbnail rail's sections live. */
 const P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 
@@ -642,11 +645,16 @@ export class Pkg {
         // the whole of the check and it left everything ELSE under `ppt/` in
         // reach: a notes relationship naming `/ppt/presentation.xml`, or a
         // slide master, had that part deleted and the merge report success. So
-        // the part has to BE one as well, by the content type the package
-        // declares for it — a type rather than a path, because part names are
-        // arbitrary and a notes page may legally be called anything.
+        // the part has to BE one as well. Its declared content type says so
+        // whatever it is called; the folder says so where the declaration
+        // cannot be matched to it, which is how a name with an escaped space
+        // reads. Left behind, a notes page is a part naming a slide that is gone.
         if (!related.startsWith("ppt/")) continue;
-        if (!PER_SLIDE_TYPE.test((await this.contentTypeOf(related)) ?? "")) continue;
+        if (!PER_SLIDE_PATH.test(related) && !PER_SLIDE_TYPE.test((await this.contentTypeOf(related)) ?? "")) continue;
+        // A notes page names the slide it belongs to. One that names another is
+        // that slide's: a relationship to a notes page that did not exist when
+        // the deck was opened may by now lead to the one written for a copy.
+        if (await this.belongsToAnother(related, slidePath)) continue;
         await this.removePart(related);
       }
       // Read BEFORE the slide's own relationships go, because that is what
@@ -656,6 +664,18 @@ export class Pkg {
       for (const path of orphans) await this.removePart(path);
     }
     await this.removePart(slidePath);
+  }
+
+  /** Whether this part's own back-reference names a slide other than this one, and one that is here. */
+  private async belongsToAnother(part: string, slidePath: string): Promise<boolean> {
+    const relsPath = Pkg.relsPathFor(part);
+    if (!this.has(relsPath)) return false;
+    const owners = await this.peek(relsPath, (doc) =>
+      elements(doc, PKG_REL_NS, "Relationship")
+        .filter((r) => r.getAttribute("Type") === REL_TYPE.slide)
+        .map((r) => this.resolved(part, r.getAttribute("Target") ?? "")),
+    );
+    return !owners.includes(slidePath) && owners.some((owner) => this.has(owner));
   }
 
   /**
@@ -808,9 +828,7 @@ export class Pkg {
    * rather than assume it.
    */
   nextNotesNumber(): number {
-    let n = 1;
-    while (this.has(`ppt/notesSlides/notesSlide${n}.xml`)) n++;
-    return n;
+    return this.nextNumber("ppt/notesSlides/notesSlide");
   }
 
   /**

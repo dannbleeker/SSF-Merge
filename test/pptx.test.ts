@@ -1261,6 +1261,8 @@ describe("names and ids at the edge of what a counter can hold", () => {
     const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }]));
     pkg.setText("ppt/charts/Chart7.xml", "<x/>");
     pkg.setText("ppt/slides/Slide9.xml", "<x/>");
+    pkg.setText("ppt/notesSlides/NotesSlide4.xml", "<x/>");
+    expect(pkg.nextNotesNumber()).toBe(5);
     pkg.setBytes("ppt/media/Image5.PNG", new Uint8Array([1]));
     expect(pkg.nextNumber("ppt/charts/chart")).toBe(8);
     expect(pkg.nextSlideNumber()).toBe(10);

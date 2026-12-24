@@ -54,8 +54,8 @@ either. What the code does about it:
   `__proto__` or `constructor` merges like any other.
 - **A relationship target is not trusted to name a part for deletion.** Removing
   a slide collects that slide's notes page and comments; a target that resolves
-  outside `ppt/`, or to a part the package does not declare as a notes page or a
-  comment, is left alone.
+  outside `ppt/`, or to a part that is neither declared as a notes page or a
+  comment nor kept in their folder, is left alone.
 
 Each of those is executable, and each is executed: `test/security.test.ts`. A
 claim only a document makes is a claim nobody re-checks.
@@ -308,8 +308,9 @@ The first finding of 2026-08-29 was closed by refusing to remove a part outside
 `ppt/`. Nearly everything a presentation needs is inside `ppt/`. A slide whose
 notes or comment relationship named `/ppt/presentation.xml`, another slide or a
 layout still had that part deleted, and the merge reported success. The part now
-has to be declared as a notes page or a comment by the package's own content
-types. Low severity, as before: it damages the user's own output and nothing
+has to be a notes page or a comment, by the package's own content types or by the
+folder they are kept in, and a notes page that names another slide is left to
+that slide. Low severity, as before: it damages the user's own output and nothing
 else.
 
 ### Two — the inflation budget could be walked round, fixed

@@ -1173,8 +1173,8 @@ so once. Only the chart's Edit Data will still show your placeholders.
   slides that repeat together leads to the same row's copy. A link to any other
   slide of your deck cannot survive, because a slide cannot be linked to a deck
   it has not been added to yet; its text or shape stays, without the link. The
-  same goes for a link to a conditional slide that row did not get. Web links
-  are untouched.
+  same goes for a link to a conditional slide that row did not get. The line
+  that reports the merge says how many went. Web links are untouched.
 - **A merged slide moved into another deck cannot be taken back by undo.** The
   offer is scoped to the presentation the merge ran in, and inside it the sweep
   works by position, so a slide that has been cut and pasted somewhere else is

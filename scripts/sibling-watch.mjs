@@ -205,7 +205,7 @@ export const TRIAGED = {
   "issue:3565":
     "NO EXPOSURE — context.sync taking progressively longer every run. NO EXPOSURE, and the sibling's own note says why: it is WORD FOR MAC, not PowerPoint web, so it is not evidence about this host either.",
   "issue:6867":
-    "RELEVANT — `Slide.exportAsBase64` omits modern comments and `ppt/authors.xml` from the exported deck. **A FINDING FOR US THAT THE SIBLING CORRECTLY MARKED NO EXPOSURE.** It calls that API for a PICTURE of a slide; we call `exportAsBase64Presentation` to read the TEMPLATE we then clone, so a part the export drops is a part the merged slides never get. Different call in the same family, and nobody has checked whether the presentation-level export drops the same parts. Open: worth a probe question before the first real merge on a deck with comments.",
+    "RELEVANT — `Slide.exportAsBase64` omits modern comments and `ppt/authors.xml` from the exported deck. **A FINDING FOR US THAT THE SIBLING CORRECTLY MARKED NO EXPOSURE.** It calls that API for a PICTURE of a slide; we call `exportAsBase64Presentation` to read the TEMPLATE we then clone, so a part the export drops is a part the merged slides never get. Different call in the same family; ANSWERED 2026-08-28 by the sixth probe sheet: the presentation-level export drops them too, and `cloneSlide` drops comments on the file route so the two routes agree.",
   "issue:3784":
     "RELEVANT — shape TAGS are lost when a shape is cut and pasted on PowerPoint web. RELEVANT and documented rather than guarded: a merged slide cut and pasted into another deck loses its run tag, so undo cannot find it. Already carried as a caveat in `docs/MANUAL.md`. Detecting it is refused for the sibling's reason — the count would be swamped by tag writes the host refuses anyway.",
   "issue:6266":
@@ -222,7 +222,8 @@ export const TRIAGED = {
   "issue:5896": "NO EXPOSURE — reported alongside another SVG defect. NO EXPOSURE.",
   "issue:6363":
     "RELEVANT — `PowerPoint.run`'s batching fails to load properties reliably — properties not available after `context.sync()`, web only. HIGHLY RELEVANT: `deckSlideIds` batches a `load(\"id\")` across up to twenty `getItemAt` handles and reads them all after one sync, which is precisely the shape this describes. Asked by the `deckRead` probe question's `empty` arm.",
-  "issue:2714": "NO EXPOSURE — setSelectedDataAsync converts points to pixels. NO EXPOSURE — never called.",
+  "issue:2714":
+    "NO EXPOSURE — setSelectedDataAsync converts points to pixels. NO EXPOSURE — the pane calls it to type a field into a text box, as text and with no position or size.",
   "issue:6329":
     "RELEVANT — PowerPoint on the WEB forces a full presentation save on every `context.sync()`, read-only syncs included. " +
     "THIS IS OUR HOST AND OUR EXACT CALL SHAPE, so it is live exposure rather than a recorded curiosity. `deckSlideIds` " +
@@ -256,9 +257,10 @@ export const TRIAGED = {
   "question:creationid-survives-grouping":
     "NO EXPOSURE — see `creationid-on-fresh-shape`; there is no grouping here either.",
   "question:load-isnullobject-populates":
-    "NO EXPOSURE — this add-in never calls `getItemOrNullObject`. Slides are reached by `getItemAt`, which is a different code path.",
-  "question:load-id-populates-isnullobject": "NO EXPOSURE — see `load-isnullobject-populates`.",
-  "question:getitemornullobject-missing": "NO EXPOSURE — see `load-isnullobject-populates`.",
+    "RELEVANT, contained — `runTagsAt` is the one place this is called, on a slide's TAGS, and it names `isNullObject` in " +
+    "its load rather than trusting the sync to fill it. A wrong answer reads as no evidence, which `provenSweep` already handles.",
+  "question:load-id-populates-isnullobject": "RELEVANT, contained — see `load-isnullobject-populates`.",
+  "question:getitemornullobject-missing": "RELEVANT, contained — see `load-isnullobject-populates` and office-js#6948.",
   "question:shape-add-fresh-slide-proxy": "NO EXPOSURE — adds a shape to a slide proxy. No shape work here.",
   "question:shape-add-held-slide-proxy":
     "NO EXPOSURE — see `shape-add-fresh-slide-proxy`. Also in UNSTABLE_ANSWERS, so nothing may be built on its answer in either repo.",

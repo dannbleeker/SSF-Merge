@@ -83,8 +83,12 @@ await new Promise((resolve, reject) => {
 });
 await send("Runtime.enable");
 
-const evaluate = async (expression) =>
-  (await send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+const evaluate = async (expression) => {
+  const res = await send("Runtime.evaluate", { expression, returnByValue: true });
+  // An expression that threw focused nothing, and the keys would go to whatever did have focus.
+  if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description ?? "the expression threw");
+  return res.result.value;
+};
 
 // Focus first, or the keys land on whatever had focus and the element under
 // test is not the one that moved.

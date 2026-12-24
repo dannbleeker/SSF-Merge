@@ -120,6 +120,23 @@ describe("a merge whose only placeholders are chart values", () => {
     expect(line).toContain("2 chart values filled");
   });
 
+  it("says when links were taken off, and nothing when none were", () => {
+    const of = (linksDropped: number) => describeMerge({ added: 2, deckAtStart: 1, paragraphsMerged: 2, linksDropped });
+    expect(of(3)).toContain("3 links to slides that were not merged taken off");
+    expect(of(1)).toContain("1 link to slides");
+    expect(of(0)).not.toContain("link");
+  });
+
+  it("counts chart series without inventing a plural for them", () => {
+    const line = describeMerge({
+      added: 2,
+      deckAtStart: 1,
+      paragraphsMerged: 2,
+      chartValues: { filled: 0, refused: 0, unplotted: 0, unreadable: 2 },
+    });
+    expect(line).toContain("2 chart series could not be read, so they keep");
+  });
+
   it("still raises it when nothing anywhere was filled", () => {
     // The alarm is the whole point of the zero, and it is the likeliest way a
     // first run against a real template goes wrong.

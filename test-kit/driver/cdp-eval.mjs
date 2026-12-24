@@ -67,6 +67,7 @@ try {
   });
   if (res.exceptionDetails) {
     console.log("EXCEPTION:", JSON.stringify(res.exceptionDetails.exception?.description ?? res.exceptionDetails));
+    process.exitCode = 1;
   } else {
     const v = res.result.value;
     console.log(typeof v === "object" ? JSON.stringify(v, null, 1) : String(v));

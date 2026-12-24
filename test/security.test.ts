@@ -12,6 +12,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { Pkg, resolveTarget } from "../src/core/pptx/pkg.js";
+import { cloneSlide, notesPathFor } from "../src/core/pptx/clone.js";
 import { prepareBlock } from "../src/core/merge/prepare.js";
 import { buildPlan } from "../src/core/merge/plan.js";
 import { runPlan } from "../src/core/merge/run.js";
@@ -169,6 +170,32 @@ describe("a notes or comment relationship may only take a notes page or a commen
       });
     }
   }
+
+  it("keeps the notes page of a copy that landed on a name the template already claimed", async () => {
+    // Slide 1 claims a notes page that is not there, under the name the first
+    // copy of slide 2's notes will be given.
+    const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }, { paragraphs: [["Two"]], notes: true }]));
+    await pkg.addRel("ppt/slides/slide1.xml", `${REL}/notesSlide`, "../notesSlides/notesSlide3.xml");
+    const copy = await cloneSlide(pkg, "ppt/slides/slide2.xml");
+    expect(await notesPathFor(pkg, copy)).toBe("ppt/notesSlides/notesSlide3.xml");
+    await pkg.removeSlide("ppt/slides/slide1.xml");
+    expect(await notesPathFor(pkg, copy)).toBe("ppt/notesSlides/notesSlide3.xml");
+  });
+
+  it("still takes a notes page whose declaration is spelled with an escape", async () => {
+    // The Override says `my%20notes.xml` and the zip says `my notes.xml`, so a
+    // look-up by the literal name finds no content type at all.
+    const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }]));
+    const part = "ppt/notesSlides/my notes.xml";
+    pkg.setText(part, "<x/>");
+    await pkg.addContentTypeOverride(
+      "/ppt/notesSlides/my%20notes.xml",
+      "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml",
+    );
+    await pkg.addRel("ppt/slides/slide1.xml", `${REL}/notesSlide`, "../notesSlides/my%20notes.xml");
+    await pkg.removeSlide("ppt/slides/slide1.xml");
+    expect(pkg.has(part)).toBe(false);
+  });
 });
 
 describe("a chart's own relationships come out of the deck too", () => {

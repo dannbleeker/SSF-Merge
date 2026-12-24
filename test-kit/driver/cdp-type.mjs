@@ -48,6 +48,11 @@ try {
     returnByValue: true,
     userGesture: true,
   });
+  // Nothing was focused, so whatever WAS focused would take the Delete and the
+  // typing below. In the editor that is the selected slide or shape.
+  if (focused.exceptionDetails || !String(focused.result.value).startsWith("focused ")) {
+    throw new Error(`nothing typed: ${focused.exceptionDetails?.exception?.description ?? focused.result.value}`);
+  }
   console.log(focused.result.value);
 
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Delete", code: "Delete", windowsVirtualKeyCode: 46 });

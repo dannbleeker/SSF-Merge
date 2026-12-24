@@ -200,6 +200,8 @@ export interface MergeReport {
   workbooksUnreadable?: number;
   /** Placeholders filled inside the workbooks behind charts — invisible to every other counter. */
   workbookText?: number;
+  /** Links to slides the merge could not take along. Gone from the slide, so said. */
+  linksDropped?: number;
   skippedRecords?: number;
   skippedSlides?: number;
   /** Conditions naming a column the data did not have. */
@@ -361,7 +363,7 @@ export function describeMerge(r: MergeReport): string {
     }
     if (c.unreadable > 0) {
       parts.push(
-        `the data behind ${plural(c.unreadable, "chart series")} could not be read, so ${
+        `the data behind ${plural(c.unreadable, "chart series", "chart series")} could not be read, so ${
           c.unreadable === 1 ? "it keeps" : "they keep"
         } the template's numbers`,
       );
@@ -376,6 +378,9 @@ export function describeMerge(r: MergeReport): string {
   // by a condition sends them to the condition control, where there is nothing
   // to find.
   if (r.skippedRecords) parts.push(`${plural(r.skippedRecords, "row")} skipped for a blank field`);
+  if (r.linksDropped) {
+    parts.push(`${plural(r.linksDropped, "link")} to slides that were not merged taken off`);
+  }
   if (r.skippedSlides) parts.push(`${plural(r.skippedSlides, "slide")} skipped by a condition`);
   // The condition that did NOTHING, which is the one worth saying. The engine
   // emits the slide anyway rather than hiding an authoring mistake behind
