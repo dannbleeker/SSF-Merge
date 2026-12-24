@@ -204,11 +204,11 @@ h1 {
 .rail li[data-status="done"] {
   background: var(--blue);
 }
+/* --head, which is navy on light and pale on dark by EITHER route to dark. A
+   rule for `data-theme="dark"` alone left the mark navy on near-black where the
+   host reports no theme and only the system is dark. */
 .rail li[data-status="current"] {
-  background: var(--navy);
-}
-:root[data-theme="dark"] .rail li[data-status="current"] {
-  background: #dce9f7;
+  background: var(--head);
 }
 
 p {

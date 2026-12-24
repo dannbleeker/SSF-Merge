@@ -42,6 +42,8 @@ out blank, the table is removed and the cells keep exactly what your data says.
 
 ### Fixed — smaller things found in the same sweep
 
+- The mark for the step you are on shows on a dark system where PowerPoint
+  reports no theme of its own. It was navy on near-black.
 - A space typed after `date:` is no longer printed: `{{Start|date: d MMM}}`.
 - When PowerPoint takes only part of the preview, the pane offers to remove the
   slides that did arrive. It used to tell you to take them back and give you

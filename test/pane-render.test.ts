@@ -1179,6 +1179,23 @@ describe("nothing a user supplies may push the pane sideways", () => {
     expect(body).toContain("overflow-wrap: anywhere");
   });
 
+  it("says dark in the palette only, and the same in both ways of being dark", () => {
+    // Dark arrives as `data-theme="dark"` or as the system's preference. A rule
+    // for one of them on an ELEMENT is a rule the other never gets: the current
+    // step's mark was navy on near-black under a dark system.
+    const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const selectors = [...code.matchAll(/([^{}]*\[data-theme="dark"\][^{}]*)\{/g)].map((m) => m[1]!.trim());
+    expect(selectors).toEqual([':root[data-theme="dark"]']);
+    const palette = (at: RegExp): string[] =>
+      (at.exec(code)?.[1] ?? "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+    const system = palette(/:root:not\(\[data-theme="light"\]\) \{([^}]*)\}/);
+    expect(system.length, "found the system palette").toBeGreaterThan(5);
+    expect(palette(/:root\[data-theme="dark"\] \{([^}]*)\}/)).toEqual(system);
+  });
+
   it("never paints TEXT with the blue that is a background colour", () => {
     // Measured with the pane's own renderer in a browser, in both themes:
     // `--blue` stays dark because it is a FILL — the header and the primary
