@@ -21,18 +21,21 @@
 import JSZip from "jszip";
 import { Pkg } from "../pptx/pkg.js";
 
-import { SSML_NS, elements, parseXml, serializeXml } from "../pptx/xml.js";
-import { mergeDocument, type Resolve } from "./text.js";
+import { CT_NS, PKG_REL_NS, R_NS, SSML_NS, elements, parseXml, serializeXml } from "../pptx/xml.js";
+import { fieldsInText, mergeDocument, type Resolve } from "./text.js";
 import {
   cellAt,
+  cellsOfFormula,
   emptyNumberOutcome,
   mergeChartNumbers,
+  sharedStrings,
+  stringOfCell,
   tallyNumbers,
   type HeldCell,
   type NumberOutcome,
 } from "./numbers.js";
 import { graphicsOf, workbooksOf, type FieldSite } from "./sites.js";
-import { withinInflatedBudget, workbookParts } from "./workbook.js";
+import { tablesOf, withinInflatedBudget, workbookParts, type WorkbookParts } from "./workbook.js";
 
 export interface GraphicOutcome {
   /** Placeholders filled in chart and SmartArt parts. */
@@ -131,20 +134,6 @@ export async function mergeGraphics(pkg: Pkg, sites: FieldSite[], resolve: Resol
 }
 
 /**
- * Fill the placeholders inside one embedded workbook.
- *
- * A package inside the package: the part is a whole `.xlsx`, so it is opened
- * with its own zip reader, its text parts are merged, and it is written back as
- * bytes. `mergeDocument` is the same reader the slide uses — it knows `<si>` as
- * a text group precisely so a shared string split into `<r><t>` runs merges the
- * way a split paragraph does.
- *
- * Answers false rather than throwing when the bytes are not a readable zip. An
- * embedded workbook can legitimately be something else — an OLE object with the
- * same relationship type, a file another tool wrote — and a merge that loses
- * 240 slides over one of them is worse than a merge that reports it.
- */
-/**
  * Take the nodes the numeric pass claimed out of a workbook part, briefly.
  *
  * A refused value cell keeps the placeholder the author typed — that is the
@@ -231,6 +220,20 @@ export async function workbookFields(pkg: Pkg, path: string, shared?: JSZip): Pr
   return seen;
 }
 
+/**
+ * Fill the placeholders inside one embedded workbook.
+ *
+ * A package inside the package: the part is a whole `.xlsx`, so it is opened
+ * with its own zip reader, its text parts are merged, and it is written back as
+ * bytes. `mergeDocument` is the same reader the slide uses — it knows `<si>` as
+ * a text group precisely so a shared string split into `<r><t>` runs merges the
+ * way a split paragraph does.
+ *
+ * Answers null rather than throwing when the bytes are not a readable zip. An
+ * embedded workbook can legitimately be something else — an OLE object with the
+ * same relationship type, a file another tool wrote — and a merge that loses
+ * 240 slides over one of them is worse than a merge that reports it.
+ */
 async function mergeWorkbook(
   pkg: Pkg,
   path: string,
@@ -321,12 +324,103 @@ async function mergeWorkbook(
     zip.file(name, serializeXml(doc));
   }
   if (filled === 0) return 0;
+  await renameTableColumns(zip, parts);
 
   // DEFLATE, because the original is: a workbook written back stored would
   // roughly double the deck's weight per record, on a package the host has to
   // swallow as one base64 string.
   pkg.setBytes(path, await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" }));
   return filled;
+}
+
+/**
+ * Keep a table's column names equal to the header cells they describe.
+ *
+ * PowerPoint lays an Excel TABLE over a chart's data, and a table states each
+ * column's name twice: in the header cell, and in `<tableColumn name>` of its
+ * own part. Excel requires the two to match. The merge filled the cell and not
+ * the attribute, so a chart whose series was called `{{Region}}` merged
+ * correctly, drew correctly, and greeted whoever pressed Edit Data with "We
+ * found a problem with some content" and a repaired table.
+ *
+ * Read back from the merged cell rather than resolved again, so a cell the
+ * numeric pass held keeps its placeholder in both places.
+ *
+ * Two columns may merge to one name, or a blank cell to none, and a table may
+ * hold neither. Renaming the CELL to suit the table would put a label on the
+ * chart the data never gave, so the table comes off instead: the cells are the
+ * chart's data, and the table is only a frame around them.
+ */
+async function renameTableColumns(zip: JSZip, parts: WorkbookParts): Promise<void> {
+  const read = async (path: string): Promise<Document | undefined> => {
+    try {
+      const file = zip.file(path);
+      return file ? parseXml(await file.async("string")) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  for (const sheet of parts.sheets) {
+    for (const { rId, path } of await tablesOf(zip, sheet)) {
+      const table = await read(path);
+      const cells = await read(sheet);
+      if (!table?.documentElement || !cells) continue;
+      const columns = elements(table, SSML_NS, "tableColumn");
+      const name = (column: Element): string => column.getAttribute("name") ?? "";
+      if (!columns.some((column) => fieldsInText(name(column)).length > 0)) continue;
+      // The header row, as the straight line of cells a chart range is.
+      const ends = /^([A-Za-z]+)(\d+):([A-Za-z]+)\d+$/.exec(table.documentElement.getAttribute("ref") ?? "");
+      const header = ends ? cellsOfFormula(`${ends[1]}${ends[2]}:${ends[3]}${ends[2]}`) : null;
+      if (!header || table.documentElement.getAttribute("headerRowCount") === "0") continue;
+
+      const shared = sharedStrings(parts.sharedStrings ? await read(parts.sharedStrings) : undefined);
+      columns.forEach((column, i) => {
+        if (fieldsInText(name(column)).length === 0) return;
+        const cell = cellAt(cells, header[i] ?? "");
+        const text = cell ? stringOfCell(cell, shared) : undefined;
+        // A line break inside a header is spelled out in the attribute.
+        if (text !== undefined) column.setAttribute("name", text.replace(/\r?\n/g, "_x000a_"));
+      });
+      // Case-folded, because Excel compares them that way.
+      const names = columns.map((column) => name(column).toLowerCase());
+      if (names.every((n) => n !== "") && new Set(names).size === names.length) {
+        zip.file(path, serializeXml(table));
+      } else {
+        await removeTable(zip, sheet, cells, rId, path);
+      }
+    }
+  }
+}
+
+/** Take a table off its sheet: the reference, the relationship, the part and its content type. */
+async function removeTable(zip: JSZip, sheet: string, cells: Document, rId: string, path: string): Promise<void> {
+  const strike = (doc: Document, ns: string, local: string, attr: string, value: string): void => {
+    for (const el of elements(doc, ns, local)) {
+      if (el.getAttribute(attr) === value) el.parentNode?.removeChild(el);
+    }
+  };
+  // By namespace: the prefix is the writer's choice, and a reference missed here
+  // would outlive the relationship it names.
+  for (const el of elements(cells, SSML_NS, "tablePart")) {
+    if ((el.getAttributeNS(R_NS, "id") ?? el.getAttribute("r:id")) === rId) el.parentNode?.removeChild(el);
+  }
+  for (const list of elements(cells, SSML_NS, "tableParts")) {
+    const left = elements(list, SSML_NS, "tablePart").length;
+    if (left === 0) list.parentNode?.removeChild(list);
+    else list.setAttribute("count", String(left));
+  }
+  zip.file(sheet, serializeXml(cells));
+  for (const [part, ns, local, attr, value] of [
+    [Pkg.relsPathFor(sheet), PKG_REL_NS, "Relationship", "Id", rId],
+    ["[Content_Types].xml", CT_NS, "Override", "PartName", `/${path}`],
+  ] as const) {
+    const file = zip.file(part);
+    if (!file) continue;
+    const doc = parseXml(await file.async("string"));
+    strike(doc, ns, local, attr, value);
+    zip.file(part, serializeXml(doc));
+  }
+  zip.remove(path);
 }
 
 /** Pool one slide's outcome into a run's. */

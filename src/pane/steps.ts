@@ -331,6 +331,9 @@ export interface BlockRead {
   why: string | null;
 }
 
+/** Past any deck there is, and small enough to list. See `readBlockDraft`. */
+export const MAX_SLIDE = 10_000;
+
 /**
  * Read the two boxes.
  *
@@ -405,6 +408,10 @@ export function readBlockDraft(draft: BlockDraft, deckSize?: number): BlockRead 
     };
   }
   if (a < 1) return { block: null, why: `Slides are numbered from 1, so slide ${a} is not one.` };
+  // Refused where a number merely past the deck's end is advice, because the
+  // pane LISTS the block: `blockSlides` builds an array of it, on every draw.
+  // Nine billion is a safe integer, passed everything above, and hung the tab.
+  if (b > MAX_SLIDE) return { block: null, why: `Slide ${b} is a bigger number than a deck can have slides.` };
   if (b < a) return { block: null, why: `The block ends before it starts: ${slideRange(a, b)}.` };
   if (deckSize !== undefined && b > deckSize) {
     // ADVICE, not a refusal — the block comes back and the button stays live.
@@ -478,14 +485,6 @@ export function slidesPerRecord(block: Block): number {
   return block.to - block.from + 1;
 }
 
-/**
- * The slide numbers in the chosen block, in the numbering the user sees.
- *
- * Conditions are keyed by SLIDE NUMBER because that is what the user picked in
- * step 1 and what the thumbnail rail shows. `prepareBlock` reads them back the
- * same way (`req.conditions?.[req.from + i]`), so the pane and the engine agree
- * on what "slide 5" means without either converting.
- */
 /**
  * How many slides this merge will actually add.
  *
@@ -588,6 +587,14 @@ export function slidesToAdd(state: PaneState): number {
   return slidesPerRecord(block) * includedCount(state);
 }
 
+/**
+ * The slide numbers in the chosen block, in the numbering the user sees.
+ *
+ * Conditions are keyed by SLIDE NUMBER because that is what the user picked in
+ * step 1 and what the thumbnail rail shows. `prepareBlock` reads them back the
+ * same way (`req.conditions?.[req.from + i]`), so the pane and the engine agree
+ * on what "slide 5" means without either converting.
+ */
 export function blockSlides(state: PaneState): number[] {
   const block = chosenBlock(state);
   if (!block) return [];
@@ -963,13 +970,6 @@ export function unmatchedFields(state: PaneState): string[] {
 export type Status = "done" | "current" | "waiting";
 
 /**
- * Why a step cannot be reached yet, in words the pane shows as-is.
- *
- * Null means the step is reachable. Every sentence names the thing the user has
- * to do, because "Not available" is a dead end and this pane has four places it
- * could have said that.
- */
-/**
  * Why there is no row left to act on, or null.
  *
  * Shared by the preview and merge steps, because they ask the same question and
@@ -1000,6 +1000,13 @@ function noRowToRun(state: PaneState, verb: "preview" | "merge"): string | null 
   return `Every row has a blank field, and "leave the whole row out" leaves nothing to ${verb}.`;
 }
 
+/**
+ * Why a step cannot be reached yet, in words the pane shows as-is.
+ *
+ * Null means the step is reachable. Every sentence names the thing the user has
+ * to do, because "Not available" is a dead end and this pane has four places it
+ * could have said that.
+ */
 export function blockedReason(state: PaneState, step: StepId): string | null {
   switch (step) {
     case "template":

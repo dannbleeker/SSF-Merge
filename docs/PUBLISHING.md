@@ -94,7 +94,7 @@ from you; they are here so a refusal is recognisable rather than mysterious.
       all four spellings together in one test.
 
       The honest answer was short because the product makes no network calls at
-      all. The page says which single item is written to local storage, names
+      all. The page says which records are written to local storage, names
       the key and lists its fields, which is what makes "we collect nothing"
       checkable rather than a slogan.
 

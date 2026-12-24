@@ -77,7 +77,10 @@ ws.addEventListener("message", (ev) => {
   else p.resolve(m.result);
 });
 
-await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+await new Promise((resolve, reject) => {
+  ws.addEventListener("open", resolve, { once: true });
+  ws.addEventListener("error", () => reject(new Error("the debugging socket refused the connection")), { once: true });
+});
 await send("Runtime.enable");
 
 const evaluate = async (expression) =>

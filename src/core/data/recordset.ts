@@ -98,13 +98,6 @@ export function imageNamesIn(rows: Record<string, string>[], column: string): st
 }
 
 /**
- * Parse a pasted or uploaded table.
- *
- * Tab first, because the commonest input by far is a range copied out of Excel
- * and pasted into the pane, and that arrives tab-separated. Quoted fields are
- * honoured so a comma inside a company name does not split a row.
- */
-/**
  * The separators a paste can arrive with, in the order they are preferred.
  *
  * **Tab first**, because the commonest input by far is a range copied out of
@@ -253,6 +246,13 @@ function splitOn(src: string, d: string | undefined, limit?: number): string[][]
   return rows;
 }
 
+/**
+ * Parse a pasted or uploaded table.
+ *
+ * Tab first, because the commonest input by far is a range copied out of Excel
+ * and pasted into the pane, and that arrives tab-separated. Quoted fields are
+ * honoured so a comma inside a company name does not split a row.
+ */
 export function parseDelimited(text: string, delimiter?: string): string[][] {
   const src = text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
   return splitOn(src, delimiter ?? chooseDelimiter(src));

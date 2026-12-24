@@ -145,7 +145,7 @@ describe("the pane actually uses it", () => {
    */
   it("passes every picked file through upright", () => {
     const main = readFileSync("src/pane/main.ts", "utf8");
-    const line = main.split(/\r?\n/).find((l) => l.includes("images.set(file.name"));
+    const line = main.split(/\r?\n/).find((l) => l.includes("picked.set(file.name"));
     expect(line, "the picker no longer stores files this way; move this guard").toBeTruthy();
     expect(line, "picked bytes must be turned before they are held").toContain("upright(");
   });

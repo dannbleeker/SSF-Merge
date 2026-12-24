@@ -1,4 +1,5 @@
 import { currentRun, trace } from "../core/trace.js";
+import { readable } from "./errors.js";
 
 /**
  * Every host call is bounded.
@@ -93,7 +94,7 @@ export function withTimeout<T>(work: Promise<T>, ms: number, what: string): Prom
         {
           call: what,
           ms: Date.now() - at,
-          ...(err instanceof Timeout ? {} : { error: err instanceof Error ? err.message : String(err) }),
+          ...(err instanceof Timeout ? {} : { error: readable(err) }),
         },
         run,
       );

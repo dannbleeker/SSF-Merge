@@ -54,35 +54,6 @@ function root(): HTMLElement {
 }
 
 /**
- * Redraw, keeping the caret where the user left it.
- *
- * `render` empties the root and builds fresh elements, so every draw destroys
- * whatever was focused. That is invisible when a draw follows a click and
- * ruinous when it follows a keystroke: the pane redraws on every character, so
- * without this the caret jumps to the end of the box after each one and
- * "4|6" typed into becomes 4569 instead of 4596. The paste box is worse, because
- * an edit in the middle of a pasted table scatters the rest of the line to the
- * end — and `readPastedTable` then merges the corrupted text.
- *
- * It applies to draws the user did NOT cause, too. The deck count resolves a
- * second or two after the pane opens and redraws; before this, that redraw
- * blanked the focus and swallowed the next digit typed, leaving the box holding
- * what looked like a dropped keystroke.
- */
-/**
- * The attributes that say a control is the SAME control after a redraw.
- *
- * Deliberately not `data-back` or `data-forward`: those change the step, so
- * the element with that attribute on the screen afterwards is a different link
- * pointing somewhere else, and focusing it would be a guess rather than a
- * restore.
- *
- * `data-action` covers the primary, the two disclosures, the undo button and
- * the selection shortcut. The primary's value is the STEP, so it restores when
- * the press did not advance — "Preview the first row" becoming "Remove the
- * preview" — and matches nothing when it did, which is the honest answer.
- */
-/**
  * How many presses that prove NOTHING the pane will go on offering.
  *
  * One is too few: a host that failed a single tag read, and a host that
@@ -122,6 +93,19 @@ function placeholderRunId(kind: "pending" | "recovered"): string {
   return `${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * The attributes that say a control is the SAME control after a redraw.
+ *
+ * Deliberately not `data-back` or `data-forward`: those change the step, so
+ * the element with that attribute on the screen afterwards is a different link
+ * pointing somewhere else, and focusing it would be a guess rather than a
+ * restore.
+ *
+ * `data-action` covers the primary, the two disclosures, the undo button and
+ * the selection shortcut. The primary's value is the STEP, so it restores when
+ * the press did not advance — "Preview the first row" becoming "Remove the
+ * preview" — and matches nothing when it did, which is the honest answer.
+ */
 const FOCUS_KEYS = ["data-field", "data-condition", "data-empty", "data-row", "data-insert", "data-action"] as const;
 
 /** A selector for the element focused now, or null if it has no stable name. */
@@ -174,6 +158,22 @@ function announce(): void {
   liveRegion().textContent = say;
 }
 
+/**
+ * Redraw, keeping the caret where the user left it.
+ *
+ * `render` empties the root and builds fresh elements, so every draw destroys
+ * whatever was focused. That is invisible when a draw follows a click and
+ * ruinous when it follows a keystroke: the pane redraws on every character, so
+ * without this the caret jumps to the end of the box after each one and
+ * "4|6" typed into becomes 4569 instead of 4596. The paste box is worse, because
+ * an edit in the middle of a pasted table scatters the rest of the line to the
+ * end — and `readPastedTable` then merges the corrupted text.
+ *
+ * It applies to draws the user did NOT cause, too. The deck count resolves a
+ * second or two after the pane opens and redraws; before this, that redraw
+ * blanked the focus and swallowed the next digit typed, leaving the box holding
+ * what looked like a dropped keystroke.
+ */
 function draw(): void {
   const active = document.activeElement;
   const selector = focusedSelector(active);
@@ -621,8 +621,12 @@ async function takeImages(files: FileList | null): Promise<void> {
   //
   // Same-name-wins-last inside the map, which is the rule a single pick
   // already follows and the one `clashingPicturesNote` exists to warn about.
-  const images = new Map<string, Uint8Array>(state.images ?? []);
-  const held = images.size;
+  //
+  // Read into a map of its OWN and joined to the pane's afterwards. Reading is
+  // awaited, so a second pick can start before the first has finished, and one
+  // that began by copying `state.images` finished by putting that copy back —
+  // without whatever the other pick had attached in between.
+  const picked = new Map<string, Uint8Array>();
   let refused = 0;
   for (const file of Array.from(files)) {
     try {
@@ -632,7 +636,7 @@ async function takeImages(files: FileList | null): Promise<void> {
       // unless the pixels are turned first. `upright` returns the bytes
       // unchanged for everything that does not need it, which is nearly
       // everything, and also whenever it cannot do the work at all.
-      images.set(file.name, await upright(new Uint8Array(await file.arrayBuffer())));
+      picked.set(file.name, await upright(new Uint8Array(await file.arrayBuffer())));
     } catch {
       // A file the browser will not read — moved, or on a disconnected drive.
       // Counted rather than thrown: the others are still worth having, and the
@@ -640,6 +644,8 @@ async function takeImages(files: FileList | null): Promise<void> {
       refused++;
     }
   }
+  const held = state.images?.size ?? 0;
+  const images = new Map([...(state.images ?? []), ...picked]);
   state = {
     ...state,
     images,
@@ -837,6 +843,7 @@ async function merge(): Promise<void> {
      * there the missing question was "which deck", here it is "when".
      */
     let deckBefore: number | undefined;
+    const sentImages = state.images;
     try {
       // BEFORE the call that makes an undo necessary. It lives in a module
       // variable, so a tab that dies during the insert leaves the deck holding
@@ -916,7 +923,10 @@ async function merge(): Promise<void> {
               // `addedByRun`.
               addedByRun: outcome.added,
               deckAtStart: outcome.deckAtStart,
-              changedSinceMerge: undefined,
+              // Armed again if pictures arrived while it ran. The picker is the
+              // one control that works during a merge, and what it attached is
+              // not in the slides that just landed.
+              changedSinceMerge: state.images === sentImages ? undefined : true,
               // A NEW merge, so a withdrawal earned by the last one does not
               // hide this one's way back.
               undoWithdrawn: undefined,
@@ -999,7 +1009,13 @@ async function merge(): Promise<void> {
         // withdrawal is about the merge that earned it, and carrying it into
         // the next one hid the only way back to slides that had just landed.
         ...(added > 0 && before !== undefined
-          ? { added, addedByRun: added, deckAtStart: before, changedSinceMerge: undefined, undoWithdrawn: undefined }
+          ? {
+              added,
+              addedByRun: added,
+              deckAtStart: before,
+              changedSinceMerge: state.images === sentImages ? undefined : true,
+              undoWithdrawn: undefined,
+            }
           : {}),
         notice:
           added > 0

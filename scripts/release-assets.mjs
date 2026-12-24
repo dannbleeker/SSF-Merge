@@ -36,13 +36,6 @@ export function assetsPromisedByDocs(docs = ["docs/MANUAL.md", "README.md"]) {
 }
 
 /**
- * What is wrong with this release, as sentences. Empty means nothing is.
- *
- * `read` is injected so the caller decides where the bytes come from — the
- * working tree here, and in the workflow the very files about to be uploaded.
- * Checking the tree and shipping something else is the whole failure mode.
- */
-/**
  * Whether the version a release is being cut AS is one this repo agrees with.
  *
  * The workflow takes it as free text from a dispatch box and nothing looked at
@@ -95,6 +88,13 @@ export function versionProblems(read, version) {
   return out;
 }
 
+/**
+ * What is wrong with this release, as sentences. Empty means nothing is.
+ *
+ * `read` is injected so the caller decides where the bytes come from — the
+ * working tree here, and in the workflow the very files about to be uploaded.
+ * Checking the tree and shipping something else is the whole failure mode.
+ */
 export function releaseProblems(read, assets = RELEASE_ASSETS, promised = assetsPromisedByDocs(), version = "") {
   const out = [...versionProblems(read, version)];
 

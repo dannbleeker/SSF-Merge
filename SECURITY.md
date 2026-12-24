@@ -53,8 +53,9 @@ either. What the code does about it:
   prototype and every read goes through `hasOwnProperty`, so a column called
   `__proto__` or `constructor` merges like any other.
 - **A relationship target is not trusted to name a part for deletion.** Removing
-  a slide collects that slide's notes page and comments; a target resolving
-  outside `ppt/` is left alone.
+  a slide collects that slide's notes page and comments; a target that resolves
+  outside `ppt/`, or to a part the package does not declare as a notes page or a
+  comment, is left alone.
 
 Each of those is executable, and each is executed: `test/security.test.ts`. A
 claim only a document makes is a claim nobody re-checks.
@@ -144,7 +145,7 @@ service — and at the parser surfaces it took on trust.
 | Entity expansion (billion laughs) | **Not possible, measured.** Custom internal entities are not expanded at all — a four-level bomb answers `entity not found` and yields three characters. |
 | HTML injection in the pane | **Not possible.** No `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function` anywhere in `src/`. |
 | Network egress | **None.** No `fetch`, `XMLHttpRequest`, `WebSocket` or `sendBeacon` in `src/`, which is what the top of this page claims. |
-| User data into an XML **attribute** | **Does not happen.** Every `setAttribute` value is engine-generated — a content type, a part path, a relationship id, a number. No cell value or column name reaches one. |
+| User data into an XML **attribute** | **Did not happen at the time.** Every `setAttribute` value was engine-generated — a content type, a part path, a relationship id, a number. One exception since 2026-12-24, described in that sweep. |
 | A picture's file extension | **Not from the file name.** It comes from a fixed table keyed by the kind `readImage` decides from the file's MAGIC BYTES, so a file called `x".png` cannot reach `[Content_Types].xml`. |
 | Dependencies | `npm audit` clean, with and without dev dependencies. |
 | Prototype reach through a data cell | **One finding, fixed below.** |
@@ -295,3 +296,48 @@ in use.
 - **The host, delivery, and the two unbuilt network features**, all as before.
 - **Timing, memory-residency and side channels.** Nothing here measures them,
   and the threat model has not asked for it.
+
+## The sweep of 2026-12-24
+
+The whole repository read again, workflows and scripts included, which the
+earlier sweeps did not cover.
+
+### One — a notes relationship could delete almost any part, fixed
+
+The first finding of 2026-08-29 was closed by refusing to remove a part outside
+`ppt/`. Nearly everything a presentation needs is inside `ppt/`. A slide whose
+notes or comment relationship named `/ppt/presentation.xml`, another slide or a
+layout still had that part deleted, and the merge reported success. The part now
+has to be declared as a notes page or a comment by the package's own content
+types. Low severity, as before: it damages the user's own output and nothing
+else.
+
+### Two — the inflation budget could be walked round, fixed
+
+An embedded workbook may inflate to 64 MB of XML and no more. The budget counted
+parts called `.xml` or `.rels`, and the workbook names its own parts, so a sheet
+declared as `xl/data.bin` was read in full and counted by nothing. A name the
+budget does not count is not read now.
+
+What is left: the budget believes the size each zip entry DECLARES. An entry
+that lies is caught by `jszip`, and only once it has been inflated.
+
+### Three — a release ran unpinned code beside a write token, fixed
+
+The release job holds `contents: write`, left that token in `.git/config`, and
+ran `npx --yes office-addin-manifest`, which is whatever was published last. The
+version is pinned, in CI too, and the token is not persisted. A test holds every
+workflow to a pinned `npx`.
+
+### Four — a workflow could write to somebody else's issue, fixed
+
+`sibling-watch.yml` picked its issue by search rank, so an issue a stranger
+opened with a similar title could be commented on and reopened. It matches the
+exact title and its own authorship now, as `floor-audit.yml` already did.
+
+### One new route for user data, by design
+
+A chart's data table repeats its column headers in `<tableColumn name>`, so a
+merged header cell is now written to that attribute. It is set through the DOM
+and escaped by the serialiser like every text node, and `test/chart-table.test.ts`
+merges a value holding `&` and quotes through it.

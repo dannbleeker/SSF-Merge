@@ -177,6 +177,35 @@ describe("what an insert and an undo say when the host misbehaves", () => {
       expect(module.hostEnvironment().deckSource, "and the run record says which route it took").toBe("file");
     });
 
+    it("says why a file read broke, and closes the file, when a callback raises", async () => {
+      // The host calls back on its own stack, so a throw in there reached
+      // nothing: the promise stayed open until the ninety-second budget and the
+      // reason was lost.
+      const { module } = await host({ sets: ["1.2"], fileBytes: [1] });
+      let closed = 0;
+      const document = (globalThis as unknown as { Office: { context: { document: Record<string, unknown> } } }).Office
+        .context.document;
+      document.getFileAsync = (_t: unknown, _o: unknown, done: (r: unknown) => void) =>
+        done({
+          status: "succeeded",
+          value: {
+            sliceCount: 1,
+            // A slice that succeeded and carries nothing.
+            getSliceAsync: (_i: number, back: (s: unknown) => void) =>
+              setTimeout(() => {
+                try {
+                  back({ status: "succeeded", value: {} });
+                } catch {
+                  // The host's own stack, which swallows it.
+                }
+              }, 0),
+            closeAsync: () => closed++,
+          },
+        });
+      await expect(module.readTemplate({ from: 1, to: 1 })).rejects.toThrow(/undefined/);
+      expect(closed).toBe(1);
+    });
+
     it("does not read the file when the export ANSWERED, even with a refusal", async () => {
       // Slides 4 to 6 of a three-slide deck: `blockIds` refuses inside the
       // export batch. That is an answer, and it must reach the pane as one.

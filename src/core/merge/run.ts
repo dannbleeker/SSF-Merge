@@ -11,6 +11,7 @@
 import type { RecordSet } from "../data/recordset.js";
 import { cloneSlide, type CloneOptions } from "../pptx/clone.js";
 import { cloneSlideGraphics } from "../pptx/graphics.js";
+import { linkWithinRecord, type Copied } from "./links.js";
 import { Pkg } from "../pptx/pkg.js";
 import { writeSlideTags } from "../pptx/tags.js";
 import type { MergePlan } from "./plan.js";
@@ -83,7 +84,18 @@ export async function runPlan(
   // package the host has to swallow in a single base64 string.
   const media = new MediaCache(pkg);
 
+  // The copies made for the record in hand. The plan is record-major, so a
+  // change of record means the last one's slides all exist, which is the first
+  // moment a link between two of them has somewhere to point.
+  let copies: Copied[] = [];
+  let record: number | undefined;
+
   for (const step of plan.steps) {
+    if (step.recordIndex !== record) {
+      await linkWithinRecord(pkg, copies);
+      copies = [];
+      record = step.recordIndex;
+    }
     const row = records.rows[step.recordIndex];
     if (!row) continue;
 
@@ -144,7 +156,9 @@ export async function runPlan(
     pkg.release(Pkg.relsPathFor(target));
     pkg.release(target);
     slides.push(target);
+    copies.push({ source: step.source, copy: target });
   }
+  await linkWithinRecord(pkg, copies);
 
   return { runId: plan.runId, slides, paragraphsMerged, images, graphics };
 }

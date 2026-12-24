@@ -142,14 +142,6 @@ function columnLetters(n: number): string {
 }
 
 /**
- * The cells a chart's `<c:f>` names, in cache-index order.
- *
- * Only a straight line of cells — down one column or across one row — because
- * that is what a chart series is, and because a shape this pass cannot read is
- * a shape it must leave alone rather than guess at. Anything else answers null
- * and the series keeps its cached numbers.
- */
-/**
  * The most cells one series may name before this pass refuses to read it.
  *
  * Excel's own ceiling for a 2-D chart is 32,000 points in a single data series,
@@ -171,6 +163,14 @@ function columnLetters(n: number): string {
  */
 export const MAX_SERIES_CELLS = 32_000;
 
+/**
+ * The cells a chart's `<c:f>` names, in cache-index order.
+ *
+ * Only a straight line of cells — down one column or across one row — because
+ * that is what a chart series is, and because a shape this pass cannot read is
+ * a shape it must leave alone rather than guess at. Anything else answers null
+ * and the series keeps its cached numbers.
+ */
 export function cellsOfFormula(formula: string): string[] | null {
   const bang = formula.lastIndexOf("!");
   const range = (bang < 0 ? formula : formula.slice(bang + 1)).replace(/\$/g, "");
@@ -295,7 +295,7 @@ export function cellAt(sheet: Document, ref: string): Element | undefined {
  * text itself. A cell holding a number answers undefined, which is the ordinary
  * case and the one this pass leaves alone.
  */
-function stringOfCell(cell: Element, shared: string[]): string | undefined {
+export function stringOfCell(cell: Element, shared: string[]): string | undefined {
   const type = cell.getAttribute("t") ?? "n";
   if (type === "s") {
     const v = elements(cell, SSML_NS, "v")[0]?.textContent ?? "";
@@ -327,7 +327,7 @@ function stringOfCell(cell: Element, shared: string[]): string | undefined {
 }
 
 /** Every entry of the shared-string table, joined out of its runs. */
-function sharedStrings(doc: Document | undefined): string[] {
+export function sharedStrings(doc: Document | undefined): string[] {
   if (!doc) return [];
   return elements(doc, SSML_NS, "si").map((si) =>
     elements(si, SSML_NS, "t")

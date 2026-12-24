@@ -1169,6 +1169,12 @@ so once. Only the chart's Edit Data will still show your placeholders.
   instead.** See "Modern charts" above: those versions cannot draw one at all,
   and what they fall back to is a picture this add-in cannot redraw for each
   row. Anything newer shows the chart itself.
+- **A link to a slide outside the block is taken off.** A link between two
+  slides that repeat together leads to the same row's copy. A link to any other
+  slide of your deck cannot survive, because a slide cannot be linked to a deck
+  it has not been added to yet; its text or shape stays, without the link. The
+  same goes for a link to a conditional slide that row did not get. Web links
+  are untouched.
 - **A merged slide moved into another deck cannot be taken back by undo.** The
   offer is scoped to the presentation the merge ran in, and inside it the sweep
   works by position, so a slide that has been cut and pasted somewhere else is

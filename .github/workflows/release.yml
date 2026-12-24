@@ -22,6 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Nothing here pushes with git, and the token this job holds can write
+          # to the repository. Left in `.git/config` it is readable by every
+          # script `npm ci` and `npx` run after it.
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -65,7 +70,8 @@ jobs:
         run: |
           for m in manifest-prod.xml manifest-prod.json; do
             echo "--- $m"
-            npx --yes office-addin-manifest validate "$m"
+            # Pinned: an unpinned `npx` runs whatever was published last.
+            npx --yes office-addin-manifest@3.0.1 validate "$m"
             # The tool prints "The manifest is valid." for XML and NOTHING AT
             # ALL for JSON, so a JSON line in this log is otherwise a filename
             # followed by silence — indistinguishable from a file it skipped.
@@ -178,6 +184,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
+          # `check-release.mjs` takes `v0.3.0` and `0.3.0` as the same version,
+          # so this has to as well, or the tag is `vv0.3.0`.
+          VERSION="${VERSION#v}"
           gh release create "v${VERSION}" \
             --target "${GITHUB_SHA}" \
             --title "v${VERSION}" \

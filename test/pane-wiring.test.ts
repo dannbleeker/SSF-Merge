@@ -3033,6 +3033,52 @@ describe("the pictures the user picked", () => {
     expect(pane().textContent).toContain("Added to the pictures already attached — 2 files now.");
   });
 
+  it("keeps both of two picks that overlap", async () => {
+    // Reading is awaited, so a second pick can start while the first is still
+    // on a slow disk. The first finished last and put back a map that had never
+    // heard of the second.
+    await reachData();
+    const slow = deferred<ArrayBuffer>();
+    const node = field("images") as HTMLInputElement;
+    Object.defineProperty(node, "files", {
+      configurable: true,
+      value: [{ name: "ada.png", arrayBuffer: () => slow.promise }],
+    });
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+    choose({ name: "grace.png" });
+    await settle();
+    slow.resolve(new Uint8Array([1]).buffer);
+    await settle();
+    expect(pane().textContent).toContain("All 2 pictures matched.");
+  });
+
+  it("arms the merge again when a picture arrives while it runs", async () => {
+    await reachData();
+    primary().click(); // data -> fields
+    office.inspectBlock.mockResolvedValueOnce(PHOTO_REPORT);
+    primary().click(); // fields -> preview
+    await settle();
+    (pane().querySelector("[data-forward]") as HTMLElement).click();
+    const held = deferred<unknown>();
+    office.runMerge.mockReturnValueOnce(held.promise);
+    primary().click();
+    await settle();
+
+    const node = document.createElement("input");
+    node.type = "file";
+    node.setAttribute("data-field", "images");
+    pane().append(node);
+    Object.defineProperty(node, "files", {
+      configurable: true,
+      value: [{ name: "ada.png", arrayBuffer: () => Promise.resolve(new Uint8Array([1]).buffer) }],
+    });
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    held.resolve(OUTCOME);
+    await settle();
+    expect(primary().disabled, "the slides that landed do not hold the picture").toBe(false);
+  });
+
   it("hands them to the merge, keyed by the name the file has on disk", async () => {
     await reachData();
     choose({ name: "ada.png", bytes: new Uint8Array([1]) }, { name: "grace.png", bytes: new Uint8Array([2]) });

@@ -866,34 +866,6 @@ function insertControl(doc: Document, state: PaneState): HTMLElement {
 }
 
 /**
- * Which slides are conditional, and on what.
- *
- * CLOSED by default and summarised shut, the same shape as the row picker and
- * for the same reason: most merges want every slide for every row, and a user
- * who never opens this should pay one line for it. The line states the current
- * answer rather than naming the feature, so it is discoverable without being in
- * the way.
- *
- * A SELECT of the columns, never free text. The engine matches a condition
- * against a column name exactly, so a typed name is a silent no-op the user
- * discovers by counting slides in the output — and the columns are already
- * known here, which is the whole reason this control lives on step 2 rather
- * than step 1 where the slide numbers come from.
- *
- * It does not remove the `unknownConditions` case and is not meant to: a
- * condition is chosen from THIS paste's columns, and the next paste may not
- * have them. That is what `danglingConditions` says before the merge and what
- * the engine reports after it.
- */
-/**
- * What a blank cell does. PROTOTYPE.
- *
- * Shut by default and summarised shut, the same shape as the row picker and
- * the conditions beside it: most merges want the default, and a user who never
- * opens this pays one line for it. The line states the current ANSWER rather
- * than naming the feature.
- */
-/**
  * The wrapper class each disclosure draws into.
  *
  * A `Record<DisclosureKind, …>`, so a fourth control cannot be added without
@@ -949,6 +921,14 @@ function disclosure(
   return wrap;
 }
 
+/**
+ * What a blank cell does.
+ *
+ * Shut by default and summarised shut, the same shape as the row picker and
+ * the conditions beside it: most merges want the default, and a user who never
+ * opens this pays one line for it. The line states the current ANSWER rather
+ * than naming the feature.
+ */
 function emptyCellPicker(doc: Document, state: PaneState): HTMLElement {
   return disclosure(
     doc,
@@ -982,6 +962,26 @@ function emptyCellPicker(doc: Document, state: PaneState): HTMLElement {
   );
 }
 
+/**
+ * Which slides are conditional, and on what.
+ *
+ * CLOSED by default and summarised shut, the same shape as the row picker and
+ * for the same reason: most merges want every slide for every row, and a user
+ * who never opens this should pay one line for it. The line states the current
+ * answer rather than naming the feature, so it is discoverable without being in
+ * the way.
+ *
+ * A SELECT of the columns, never free text. The engine matches a condition
+ * against a column name exactly, so a typed name is a silent no-op the user
+ * discovers by counting slides in the output — and the columns are already
+ * known by the merge step, which is the whole reason this control lives there
+ * rather than on step 1 where the slide numbers come from.
+ *
+ * It does not remove the `unknownConditions` case and is not meant to: a
+ * condition is chosen from THIS paste's columns, and the next paste may not
+ * have them. That is what `danglingConditions` says before the merge and what
+ * the engine reports after it.
+ */
 function conditionPicker(doc: Document, state: PaneState): HTMLElement {
   const slides = blockSlides(state);
   const set = slides.filter((n) => conditionFor(state, n) !== "").length;

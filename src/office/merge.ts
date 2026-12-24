@@ -20,6 +20,7 @@
 import { runPlan } from "../core/merge/run.js";
 import { buildPlan, slidesByRecord } from "../core/merge/plan.js";
 import { prepareBlock } from "../core/merge/prepare.js";
+import { keepOnly } from "../core/merge/links.js";
 import { Pkg } from "../core/pptx/pkg.js";
 import type { ImageOutcome } from "../core/merge/images.js";
 import type { NumberOutcome } from "../core/merge/numbers.js";
@@ -376,10 +377,8 @@ export async function runMerge(req: MergeRequest): Promise<MergeOutcome> {
   // Keeping the clones rather than removing the block makes the two routes one
   // case: on `subset` the difference is exactly the block, so nothing changed
   // there, and `test/office-merge.test.ts` holds both.
-  const keep = new Set(result.slides);
-  for (const path of await pkg.slidePaths()) {
-    if (!keep.has(path)) await pkg.removeSlide(path);
-  }
+  const linksDropped = await keepOnly(pkg, result.slides);
+  if (linksDropped > 0) trace("merge", "links to slides outside the block taken off", { count: linksDropped });
 
   // What the package HOLDS, not what the plan believed it built. `insertVerdict`
   // grades the deck delta against this number, so taking it from anywhere but

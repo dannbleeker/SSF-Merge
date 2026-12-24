@@ -286,14 +286,6 @@ export function expectedTypeOf(ref) {
 }
 
 /**
- * Check one package.
- *
- * `parts` is a Map of part name to its bytes-or-text; only XML parts are read.
- * Answers a list of problems, each a sentence naming the part and the thing
- * that is wrong with it. An empty list is a package whose internal references
- * all agree.
- */
-/**
  * The XML 1.0 `Char` production, as a refusal.
  *
  * Most of the C0 controls, an unpaired surrogate and `FFFE`/`FFFF` may not
@@ -320,6 +312,14 @@ export function expectedTypeOf(ref) {
 // eslint-disable-next-line no-control-regex
 const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|\p{Surrogate}/u;
 
+/**
+ * Check one package.
+ *
+ * `parts` is a Map of part name to its bytes-or-text; only XML parts are read.
+ * Answers a list of problems, each a sentence naming the part and the thing
+ * that is wrong with it. An empty list is a package whose internal references
+ * all agree.
+ */
 export function packageProblems(parts) {
   const problems = [];
   const names = new Set(parts.keys());

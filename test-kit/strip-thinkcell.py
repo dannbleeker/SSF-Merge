@@ -34,7 +34,6 @@ editing the recording for appearance's sake.
     python3 test-kit/strip-thinkcell.py sunburst.pptx test-kit/modern-chart.pptx
 """
 import re
-import shutil
 import sys
 import zipfile
 

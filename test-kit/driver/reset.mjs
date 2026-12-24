@@ -15,7 +15,7 @@
 import { PANE, click, controls, currentSlide, evalIn, says, sleep, thumbnails } from "./pane.mjs";
 
 const targets = async () =>
-  (await (await fetch(process.env.SSF_CDP ?? "http://127.0.0.1:9333/json/list")).json()).filter(
+  (await (await fetch(`${process.env.SSF_CDP ?? "http://127.0.0.1:9333"}/json/list`)).json()).filter(
     (t) => t.type === "page" || t.type === "iframe",
   );
 
@@ -90,10 +90,10 @@ async function clearCrumb() {
   const had = await evalIn(
     PANE,
     `(() => {
-       const key = 'ssf-merge.run.v1';
-       const found = localStorage.getItem(key) !== null;
-       localStorage.removeItem(key);
-       return found;
+       // One key per deck, plus the bare one an older build wrote.
+       const keys = Object.keys(localStorage).filter((k) => k.startsWith('ssf-merge.run.v1'));
+       for (const key of keys) localStorage.removeItem(key);
+       return keys.length > 0;
      })()`,
   );
   console.log(had ? "  cleared the take-back crumb" : "  no take-back crumb to clear");

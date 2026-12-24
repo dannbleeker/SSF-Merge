@@ -30,8 +30,6 @@ import { Pkg, extensionOf } from "./pkg.js";
 import { REL_TYPE } from "./parts.js";
 import { A_NS, MC_NS, PKG_REL_NS, P_NS, child, element, elements, relationshipIdsIn } from "./xml.js";
 
-/** The embedded workbook behind a chart. Declared as a package, not as a part. */
-
 const CHART_TYPE = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
 const CHART_SHAPES_TYPE = "application/vnd.openxmlformats-officedocument.drawingml.chartshapes+xml";
 const CHARTEX_TYPE = "application/vnd.ms-office.chartex+xml";
@@ -135,19 +133,6 @@ export async function cloneSlideGraphics(pkg: Pkg, slidePath: string): Promise<v
 }
 
 /**
- * Give a copied chart its own workbook.
- *
- * Named from the EMBEDDINGS, never from the chart. Part names in a package are
- * arbitrary and the two sequences drift the moment anything is deleted, so
- * taking the chart's number lands on an embedding that is already there — which
- * `copyPart` overwrites silently, leaving two charts editing one workbook. The
- * notes page cost this project exactly that mistake once already.
- *
- * A chart with no workbook is ordinary rather than broken: a chart pasted as a
- * picture-of-data, or one whose external data was stripped, simply has no
- * `package` relationship, and its cache is all there is.
- */
-/**
  * Give a copied chart its own copy of the shapes drawn ON it.
  *
  * A callout, an arrow or a text box added to a chart in PowerPoint does not
@@ -179,6 +164,19 @@ async function cloneChartUserShapes(pkg: Pkg, chartPath: string): Promise<void> 
   }
 }
 
+/**
+ * Give a copied chart its own workbook.
+ *
+ * Named from the EMBEDDINGS, never from the chart. Part names in a package are
+ * arbitrary and the two sequences drift the moment anything is deleted, so
+ * taking the chart's number lands on an embedding that is already there — which
+ * `copyPart` overwrites silently, leaving two charts editing one workbook. The
+ * notes page cost this project exactly that mistake once already.
+ *
+ * A chart with no workbook is ordinary rather than broken: a chart pasted as a
+ * picture-of-data, or one whose external data was stripped, simply has no
+ * `package` relationship, and its cache is all there is.
+ */
 async function cloneChartWorkbook(pkg: Pkg, chartPath: string): Promise<void> {
   for (const rel of await relsOf(pkg, chartPath)) {
     if (rel.getAttribute("Type") !== REL_TYPE.package) continue;
@@ -269,7 +267,7 @@ async function cloneDiagramDrawing(pkg: Pkg, dataPath: string): Promise<void> {
   for (const rel of await relsOf(pkg, dataPath)) {
     if (rel.getAttribute("Type") !== REL_TYPE.diagramDrawing) continue;
     const target = rel.getAttribute("Target");
-    if (!target) continue;
+    if (!target || (rel.getAttribute("TargetMode") ?? "") === "External") continue;
     const source = pkg.resolved(dataPath, target);
     if (!pkg.has(source)) continue;
     rel.setAttribute("Target", `${await copyDiagramDrawing(pkg, source)}`);
@@ -335,7 +333,7 @@ export async function graphicPartsOf(pkg: Pkg, slidePath: string): Promise<strin
     for (const drawing of await relsOf(pkg, path)) {
       if (drawing.getAttribute("Type") !== chases) continue;
       const drawingTarget = drawing.getAttribute("Target");
-      if (!drawingTarget) continue;
+      if (!drawingTarget || (drawing.getAttribute("TargetMode") ?? "") === "External") continue;
       const drawingPath = pkg.resolved(path, drawingTarget);
       if (pkg.has(drawingPath) && !out.includes(drawingPath)) out.push(drawingPath);
     }
@@ -344,12 +342,12 @@ export async function graphicPartsOf(pkg: Pkg, slidePath: string): Promise<strin
 }
 
 /**
- * The workbook behind ONE chart, or undefined.
+ * The workbooks behind ONE chart, which is none or one in every ordinary deck.
  *
- * `chartWorkbooksOf` answers a slide's whole set, which is what the text pass
- * wants. The numeric pass needs the pairing instead: a value lives in one
- * chart's cache and in one workbook's cell, and filling them from different
- * charts is exactly the mix-up a count would not catch.
+ * Asked per chart and never per slide, because the numeric pass needs the
+ * pairing: a value lives in one chart's cache and in one workbook's cell, and
+ * filling them from different charts is exactly the mix-up a count would not
+ * catch.
  */
 export async function packagesOfChart(pkg: Pkg, chartPath: string): Promise<string[]> {
   // Only a CHART is asked for its workbook. `fieldSites` hands this every part

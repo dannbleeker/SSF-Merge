@@ -371,29 +371,6 @@ describe("a workbook a generator wrote", () => {
   });
 });
 
-/**
- * A part whose NAME needs a percent escape.
- *
- * A relationship `Target` is a URI reference, so a part called `my chart.xml`
- * is written `../charts/my%20chart.xml`; a zip entry name is the literal name.
- * The two only meet if the resolver decodes, and it did not — so `pkg.has`
- * answered no for a part that is right there, and every pass that asks it
- * stepped over the chart in silence.
- *
- * `cloneSlideGraphics` is where that costs the deck. It skips what it cannot
- * find, so every merged copy keeps the TEMPLATE's chart relationship, and all
- * of them show the last record's labels — the shared-part defect this project
- * has now found for notes pages, comments, charts and diagrams.
- */
-/**
- * Reading a workbook the way it describes itself.
- *
- * Driven directly rather than through a merge, because two of its rules cannot
- * be reached from a package this project can author: a workbook whose main part
- * is not `xl/workbook.xml`, and one that declares two sheets under one title.
- * A rule no test can drive is a rule nobody can check — and a mutation sweep
- * proved both were exactly that.
- */
 describe("one unparseable part inside an otherwise good workbook", () => {
   /**
    * A template arrives from wherever the user got it, and a workbook it carries
@@ -450,6 +427,7 @@ describe("an embedded workbook that would inflate to gigabytes", () => {
    * behind it could not be opened — a sentence the user can act on, where a
    * frozen tab is not.
    */
+
   /**
    * A real deflated workbook, small on disk and large inflated.
    *
@@ -492,6 +470,27 @@ describe("an embedded workbook that would inflate to gigabytes", () => {
     expect(withinInflatedBudget(zip, 100_000), "the picture is not counted").toBe(true);
   });
 
+  it("reads no part the budget did not count", async () => {
+    // The workbook names its own parts, so a bomb called `data.bin` was
+    // inflated in full and weighed by nothing.
+    const book = new JSZip();
+    book.file(
+      "xl/workbook.xml",
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    );
+    book.file(
+      "xl/_rels/workbook.xml.rels",
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="data.bin"/>` +
+        `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="strings.bin"/></Relationships>`,
+    );
+    book.file("xl/data.bin", "a".repeat(200_000));
+    book.file("xl/strings.bin", "a".repeat(200_000));
+    const parts = await workbookParts(book);
+    expect(parts.sheets).toEqual([]);
+    expect(parts.sharedStrings).toBeUndefined();
+  });
+
   it("and an ordinary one is not refused", async () => {
     // The other half, because a budget that refuses everything is not a budget.
     // At the REAL budget, which is what ships.
@@ -504,6 +503,15 @@ describe("an embedded workbook that would inflate to gigabytes", () => {
   });
 });
 
+/**
+ * Reading a workbook the way it describes itself.
+ *
+ * Driven directly rather than through a merge, because two of its rules cannot
+ * be reached from a package this project can author: a workbook whose main part
+ * is not `xl/workbook.xml`, and one that declares two sheets under one title.
+ * A rule no test can drive is a rule nobody can check — and a mutation sweep
+ * proved both were exactly that.
+ */
 describe("workbookParts", () => {
   const REL = 'xmlns="http://schemas.openxmlformats.org/package/2006/relationships"';
   const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
@@ -574,6 +582,20 @@ describe("workbookParts", () => {
   });
 });
 
+/**
+ * A part whose NAME needs a percent escape.
+ *
+ * A relationship `Target` is a URI reference, so a part called `my chart.xml`
+ * is written `../charts/my%20chart.xml`; a zip entry name is the literal name.
+ * The two only meet if the resolver decodes, and it did not — so `pkg.has`
+ * answered no for a part that is right there, and every pass that asks it
+ * stepped over the chart in silence.
+ *
+ * `cloneSlideGraphics` is where that costs the deck. It skips what it cannot
+ * find, so every merged copy keeps the TEMPLATE's chart relationship, and all
+ * of them show the last record's labels — the shared-part defect this project
+ * has now found for notes pages, comments, charts and diagrams.
+ */
 describe("a chart part whose name needs a percent escape", () => {
   it("still gets its own copy per merged slide", async () => {
     const deck = await makeDeck([{ paragraphs: [["{{Region}}"]], chart: { title: "{{Region}}" } }]);

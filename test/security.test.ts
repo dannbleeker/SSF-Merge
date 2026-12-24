@@ -151,6 +151,26 @@ describe("a relationship target comes out of the deck", () => {
   });
 });
 
+describe("a notes or comment relationship may only take a notes page or a comment", () => {
+  /**
+   * The guard above asked whether the part was under `ppt/`, and so is
+   * everything a presentation is made of. Removing one slide deleted whatever
+   * its notes relationship named, and the merge reported success.
+   */
+  const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  for (const type of ["notesSlide", "comments"]) {
+    for (const victim of ["ppt/presentation.xml", "ppt/slides/slide2.xml", "ppt/slideLayouts/slideLayout1.xml"]) {
+      it(`keeps ${victim} from a ${type} relationship`, async () => {
+        const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }, { paragraphs: [["Two"]] }]));
+        if (!pkg.has(victim)) pkg.setText(victim, "<x/>");
+        await pkg.addRel("ppt/slides/slide1.xml", `${REL}/${type}`, `/${victim}`);
+        await pkg.removeSlide("ppt/slides/slide1.xml");
+        expect(pkg.has(victim)).toBe(true);
+      });
+    }
+  }
+});
+
 describe("a chart's own relationships come out of the deck too", () => {
   /**
    * The same class of hole as the one above, one level down — found only by

@@ -181,10 +181,10 @@ its own "unsupported chart type" message, so it reads the `mc:Choice` and never
 takes the fallback at all.
 
 **Clear the run crumb between experiments.** The pane keeps an interrupted-run
-record in `localStorage` under `ssf-merge.run.v1`. It is now keyed to the
+record in `localStorage` under `ssf-merge.run.v1:<document>`. It is keyed to the
 document, so it will not follow you to another deck — but re-running the same
 deck with a stale crumb still starts you in a recovery state. One line:
-`cdp-eval.mjs <pane-host> "localStorage.removeItem('ssf-merge.run.v1')"`.
+`cdp-eval.mjs <pane-host> "Object.keys(localStorage).filter(k => k.startsWith('ssf-merge.run.v1')).forEach(k => localStorage.removeItem(k))"`.
 
 ## The verifier is checked too
 
