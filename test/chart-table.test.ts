@@ -19,7 +19,12 @@ const TABLE = "xl/tables/table1.xml";
 const SHEET = "xl/worksheets/sheet1.xml";
 
 /** Merge one row through a chart whose sheet carries a table with these headers. */
-async function merged(headers: string[], row: Record<string, string>, tableAttrs = ""): Promise<JSZip> {
+async function merged(
+  headers: string[],
+  row: Record<string, string>,
+  tableAttrs = "",
+  typesEnd = "</Types>",
+): Promise<JSZip> {
   const bytes = await makeDeck([{ paragraphs: [["{{Name}}"]], chart: { title: "T", workbook: headers } }]);
   const outer = await JSZip.loadAsync(bytes);
   const path = Object.keys(outer.files).find((n) => n.endsWith(".xlsx"))!;
@@ -44,7 +49,7 @@ async function merged(headers: string[], row: Record<string, string>, tableAttrs
     "[Content_Types].xml",
     types.replace(
       "</Types>",
-      `<Override PartName="/${TABLE}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/></Types>`,
+      `<Override PartName="/${TABLE}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>${typesEnd}`,
     ),
   );
   outer.file(path, await book.generateAsync({ type: "uint8array" }));
@@ -81,6 +86,12 @@ describe("the table over a chart's data", () => {
     expect(await book.file(SHEET)!.async("string")).not.toContain("tablePart");
     expect(await book.file("xl/worksheets/_rels/sheet1.xml.rels")!.async("string")).not.toContain("table1");
     expect(await book.file("[Content_Types].xml")!.async("string")).not.toContain("table1");
+  });
+
+  it("does not stop the merge when the workbook's own type list cannot be read", async () => {
+    const book = await merged(["{{A}}", "{{B}}"], { Name: "Ada", A: "Same", B: "same" }, "", "<unclosed");
+    expect(book.file(TABLE)).toBeNull();
+    expect(await book.file("xl/sharedStrings.xml")!.async("string")).toContain("Same");
   });
 
   it("is left alone when it has no header row", async () => {

@@ -416,7 +416,12 @@ async function removeTable(zip: JSZip, sheet: string, cells: Document, rId: stri
   ] as const) {
     const file = zip.file(part);
     if (!file) continue;
-    const doc = parseXml(await file.async("string"));
+    let doc: Document;
+    try {
+      doc = parseXml(await file.async("string"));
+    } catch {
+      continue;
+    }
     strike(doc, ns, local, attr, value);
     zip.file(part, serializeXml(doc));
   }

@@ -7,6 +7,13 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed — phone photos could come out turned the wrong way
+
+A photo that a phone stores on its side was turned twice, once by the browser
+the pane runs in and once by the add-in, so a portrait picture could land on its
+side or upside down. It is turned once now, whichever browser it is. The
+two mirrored quarter-turns some scanners write were the wrong way round as well.
+
 ### Fixed — a template with links between its slides made a deck PowerPoint had to repair
 
 If a shape or some text in your template jumped to another slide, every merged

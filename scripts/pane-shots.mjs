@@ -849,6 +849,55 @@ for (const width of [320, 512]) {
     }
   }
 }
+
+/**
+ * Whether a photo comes out the way up a browser shows it.
+ *
+ * `upright` turns the pixels of a photo whose EXIF tag asks for it, and the
+ * suite can only stub the decoder. It stubbed one that ignores the tag, and
+ * every browser of the day honoured it, so phone photos were turned TWICE with
+ * every test green. The oracle here is the browser's own reading of the
+ * original file, which is the picture the user sees in their folder.
+ */
+const photoPage = await browser.newPage();
+await photoPage.route("https://appsforoffice.microsoft.com/**", (route) => route.abort());
+await photoPage.goto(`http://localhost:${PORT}/taskpane.html`);
+for (const tag of [2, 3, 4, 5, 6, 7, 8]) {
+  const wrong = await photoPage.evaluate(async (tag) => {
+    const { upright } = await import("/upright.ts");
+    const pixels = async (/** @type {Uint8Array<ArrayBuffer>} */ file) => {
+      const image = new Image();
+      image.src = URL.createObjectURL(new Blob([file], { type: "image/jpeg" }));
+      await image.decode();
+      const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      return {
+        size: `${canvas.width}x${canvas.height}`,
+        data: ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+      };
+    };
+    // Four colours, so that no turn and no mirror leaves it looking the same.
+    const scene = new OffscreenCanvas(64, 32);
+    const pen = scene.getContext("2d");
+    ["#d02020", "#20a020", "#2020d0", "#e0e020"].forEach((colour, i) => {
+      pen.fillStyle = colour;
+      pen.fillRect((i % 2) * 32, i < 2 ? 0 : 16, 32, 16);
+    });
+    const plain = new Uint8Array(await (await scene.convertToBlob({ type: "image/jpeg" })).arrayBuffer());
+    const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1];
+    const entry = [0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, tag, 0, 0, 0, 0, 0, 0];
+    const original = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, 34, ...exif, ...entry, ...plain.slice(2)]);
+    const want = await pixels(original);
+    const got = await pixels(await upright(original));
+    if (want.size !== got.size) return `came out ${got.size} where the photo is seen as ${want.size}`;
+    const off = want.data.reduce((sum, v, i) => sum + Math.abs(v - got.data[i]), 0) / want.data.length;
+    return off > 25 ? `came out showing a different picture (${off.toFixed(0)} levels off on average)` : null;
+  }, tag);
+  if (wrong) found.set(`a photo with EXIF orientation ${tag} ${wrong}`, "photos");
+}
+await photoPage.close();
+
 await browser.close();
 console.log(`${taken} shots in ${OUT}`);
 // BEFORE the audit's own verdict. A fixture that did not render its subject
@@ -863,7 +912,7 @@ if (found.size === 0) {
   console.log(
     "audit: nothing overflows, every live label clears its contrast floor, every control shows where the keyboard is, " +
       "every hit area is at least 24px on its short side, every wrapped link label starts flush left, " +
-      "and axe finds no violation",
+      "every photo lands the way up it is seen, and axe finds no violation",
   );
 } else {
   console.log(`audit: ${found.size} finding(s)`);

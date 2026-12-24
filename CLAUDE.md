@@ -79,6 +79,12 @@ findings and exits 1.
   interaction was a keyboard one — without it every button reports no outline
   and the measurement answers "clean" because it never looked.
 
+**It also asks the browser which way up a photo lands.** The suite stubs the
+decoder, and the stub handed back stored pixels where every current browser
+hands back pixels it has already turned, so `upright` turned phone photos a
+second time with eleven tests green (found 2026-12-24). The oracle is the
+browser's own drawing of the original file.
+
 **A weekly job runs it** (`.github/workflows/pane-audit.yml`), because
 "somebody has to remember" is how the first two findings got in. Not a required
 check and deliberately not part of `test`: it needs a dev server and a browser,

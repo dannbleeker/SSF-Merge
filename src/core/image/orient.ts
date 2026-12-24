@@ -41,7 +41,7 @@ export type Orientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export interface Correction {
   /** Clockwise degrees to turn the stored pixels. */
   rotate: 0 | 90 | 180 | 270;
-  /** Whether the picture is mirrored as well as turned. */
+  /** Whether the pixels are mirrored left to right, BEFORE they are turned. */
   flip: boolean;
   /**
    * Whether width and height swap once it is turned.
@@ -58,9 +58,9 @@ const CORRECTIONS: Record<Orientation, Correction> = {
   2: { rotate: 0, flip: true, swapsAxes: false },
   3: { rotate: 180, flip: false, swapsAxes: false },
   4: { rotate: 180, flip: true, swapsAxes: false },
-  5: { rotate: 90, flip: true, swapsAxes: true },
+  5: { rotate: 270, flip: true, swapsAxes: true },
   6: { rotate: 90, flip: false, swapsAxes: true },
-  7: { rotate: 270, flip: true, swapsAxes: true },
+  7: { rotate: 90, flip: true, swapsAxes: true },
   8: { rotate: 270, flip: false, swapsAxes: true },
 };
 
@@ -91,8 +91,40 @@ export function needsTurning(orientation: number | undefined): boolean {
  * strange file must still place it rather than stop.
  */
 export function jpegOrientation(bytes: Uint8Array): Orientation | undefined {
+  return orientationTag(bytes)?.value;
+}
+
+/**
+ * A copy of the JPEG whose tag asks for no turn, so a decoder hands back the
+ * pixels as they are STORED.
+ *
+ * Whether `createImageBitmap` turns a photo itself is the browser's business
+ * and has changed: Chromium 159 does, with or without `imageOrientation`, and
+ * older engines do not. Turning on top of a browser that already had puts the
+ * photo a second turn out. A file that asks for nothing decodes the same way
+ * in all of them.
+ */
+export function asStored(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  const copy = bytes.slice();
+  // Every tag, not only the first: which segment a decoder believes is its own affair.
+  for (let tag = orientationTag(copy); tag; tag = orientationTag(copy, tag.next)) {
+    copy[tag.at] = tag.little ? 1 : 0;
+    copy[tag.at + 1] = tag.little ? 0 : 1;
+  }
+  return copy;
+}
+
+interface Tag {
+  value: Orientation;
+  /** Where the two bytes of the value are, and which way round. */
+  at: number;
+  little: boolean;
+}
+
+/** The first orientation tag at or after the segment that starts at `from`. */
+function orientationTag(bytes: Uint8Array, from = 2): (Tag & { next: number }) | undefined {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined; // not a JPEG
-  let at = 2;
+  let at = from;
   while (at + 3 < bytes.length) {
     if (bytes[at] !== 0xff) {
       at++;
@@ -117,7 +149,7 @@ export function jpegOrientation(bytes: Uint8Array): Orientation | undefined {
     if (length < 2) return undefined;
     if (marker === 0xe1) {
       const found = inExifSegment(bytes, at + 4, at + 2 + length);
-      if (found !== undefined) return found;
+      if (found !== undefined) return { ...found, next: at + 2 + length };
     }
     at += 2 + length;
   }
@@ -125,7 +157,7 @@ export function jpegOrientation(bytes: Uint8Array): Orientation | undefined {
 }
 
 /** `Exif\0\0`, then a TIFF header, then IFD0. */
-function inExifSegment(bytes: Uint8Array, from: number, end: number): Orientation | undefined {
+function inExifSegment(bytes: Uint8Array, from: number, end: number): Tag | undefined {
   const EXIF = [0x45, 0x78, 0x69, 0x66, 0x00, 0x00];
   if (EXIF.some((b, i) => bytes[from + i] !== b)) return undefined;
 
@@ -164,7 +196,7 @@ function inExifSegment(bytes: Uint8Array, from: number, end: number): Orientatio
     // A SHORT sits in the first two bytes of the four-byte value field, and
     // those two are at the START of it in both byte orders.
     const value = u16(entry + 8);
-    return value >= 1 && value <= 8 ? (value as Orientation) : undefined;
+    return value >= 1 && value <= 8 ? { value: value as Orientation, at: entry + 8, little } : undefined;
   }
   return undefined;
 }

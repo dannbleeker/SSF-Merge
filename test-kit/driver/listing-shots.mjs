@@ -97,7 +97,7 @@ await step(5, "after the merge", async () => {
   // The merge is the slowest thing here by a wide margin: it is 27 placeholder
   // fills across six new slides, one Office round trip at a time.
   await until("6 slides added after slide 3", { timeout: 180_000 });
-  await until("Remove slides 4 to 9, which this merge added.");
+  await until("Remove slides 4 to 9 from this merge.");
   await selectSlides([4]);
   const at = await currentSlide();
   if (at.of !== 9) throw new Error(`the deck should hold 9 slides, it holds ${at.of}`);
