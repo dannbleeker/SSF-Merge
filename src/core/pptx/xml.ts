@@ -21,6 +21,8 @@ export const R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relat
 export const PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
 /** DrawingML charts: the plot, and the cached strings behind its labels. */
 export const C_NS = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+/** What a chart gained in Office 2013, labels taken from cells among it. */
+export const C15_NS = "http://schemas.microsoft.com/office/drawing/2012/chart";
 /**
  * Markup Compatibility: `<mc:AlternateContent>` and its `Choice`/`Fallback`
  * branches, which is how a slide carries a feature older hosts cannot read.

@@ -1105,8 +1105,8 @@ each merged copy replaces it with a short notice saying the chart needs a newer
 PowerPoint. Anything from 2016 onwards, and the web, draw the real chart and
 never see the notice.
 
-**What is merged**: the chart title, axis titles, data labels, the category and
-series NAMES, and every SmartArt box. The workbook behind the chart is merged
+**What is merged**: the chart title, axis titles, data labels (the ones taken from
+cells too), the category and series NAMES, and every SmartArt box. The workbook behind the chart is merged
 too, so the labels are still right if you click Edit Data on a merged slide.
 
 **A callout or a text box drawn on the chart is merged as well.** PowerPoint

@@ -17,6 +17,7 @@ import JSZip from "jszip";
 import { prepareBlock } from "../src/core/merge/prepare.js";
 import { buildPlan } from "../src/core/merge/plan.js";
 import { runPlan } from "../src/core/merge/run.js";
+import { fieldsIn, mergeDocument } from "../src/core/merge/text.js";
 import { toRecordSet } from "../src/core/data/recordset.js";
 import { Pkg } from "../src/core/pptx/pkg.js";
 import { REL_TYPE } from "../src/core/pptx/parts.js";
@@ -80,6 +81,29 @@ describe("a chart on a merged slide", () => {
     const chart = (await related(zip, "ppt/slides/slide2.xml", "/chart"))[0] ?? "";
     const cache = elements(parseXml((await zip.file(chart)?.async("string")) ?? ""), C_NS, "strCache");
     expect(cache.flatMap((c) => elements(c, C_NS, "v").map((v) => v.textContent))).toEqual(["Nordics", "Other"]);
+  });
+
+  it("fills category labels on two levels, and data labels taken from cells", () => {
+    // Neither is in a `<c:strCache>`, and both are drawn on the slide.
+    const pt = (text: string) => `<c:pt idx="0"><c:v>${text}</c:v></c:pt>`;
+    const doc = parseXml(
+      `<c:ser xmlns:c="${C_NS}" xmlns:c15="http://schemas.microsoft.com/office/drawing/2012/chart">` +
+        `<c:cat><c:multiLvlStrRef><c:f>Sheet1!$A$2:$B$2</c:f><c:multiLvlStrCache><c:ptCount val="1"/>` +
+        `<c:lvl>${pt("{{City}}")}</c:lvl><c:lvl>${pt("{{Region}}")}</c:lvl>` +
+        `</c:multiLvlStrCache></c:multiLvlStrRef></c:cat>` +
+        `<c:val><c:numRef><c:numCache>${pt("{{Region}}")}</c:numCache></c:numRef></c:val>` +
+        `<c:extLst><c:ext><c15:datalabelsRange><c15:f>Sheet1!$D$2</c15:f>` +
+        `<c15:dlblRangeCache><c:ptCount val="1"/>${pt("in {{Region}}")}</c15:dlblRangeCache>` +
+        `</c15:datalabelsRange></c:ext></c:extLst></c:ser>`,
+    );
+    expect(fieldsIn(doc).sort()).toEqual(["City", "Region"]);
+    expect(mergeDocument(doc, (name) => (name === "City" ? "Aarhus" : "Nordics"))).toBe(3);
+    expect(elements(doc, C_NS, "v").map((v) => v.textContent)).toEqual([
+      "Aarhus",
+      "Nordics",
+      "{{Region}}",
+      "in Nordics",
+    ]);
   });
 
   it("leaves a number cache alone, even when somebody has put a field in one", async () => {

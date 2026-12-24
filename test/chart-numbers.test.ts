@@ -33,7 +33,12 @@ const ROWS = [
 
 /** Merge one slide carrying this chart, and hand back the merged package. */
 async function merge(chart: ChartSpec, rows = ROWS) {
-  const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["{{Name}}"]], chart }]));
+  return mergeDeck(await makeDeck([{ paragraphs: [["{{Name}}"]], chart }]), rows);
+}
+
+/** The same, for a deck a test has already changed by hand. */
+async function mergeDeck(deck: Parameters<typeof Pkg.open>[0], rows = ROWS) {
+  const pkg = await Pkg.open(deck);
   const prepared = await prepareBlock(pkg, { from: 1, to: 1, offsetInPackage: 0 }, "n");
   if (!prepared.ok) throw new Error(`the fixture was refused: ${prepared.why}`);
   const records = toRecordSet(rows);
@@ -247,6 +252,29 @@ describe("a value cell holding a placeholder", () => {
     const cached = await cachedValues(zip);
     const cells = await sheetCells(zip);
     expect(cells["B2"]!.value, "the cache and the workbook disagree").toBe(cached[0]);
+  });
+
+  it("fills EVERY series that reads the cell, not only the first", async () => {
+    // A scatter chart's series share their X cells, and each caches its own
+    // copy. The first fill turns the cell into a number, so the second series
+    // found no placeholder and kept the template's X.
+    const deck = await JSZip.loadAsync(await makeDeck([{ paragraphs: [["{{Name}}"]], chart: spec }]));
+    const part = "ppt/charts/chart1.xml";
+    const xml = await deck.file(part)!.async("string");
+    const twice = xml.replace(/<c:ser>[\s\S]*<\/c:ser>/, (ser) => ser + ser);
+    expect(twice.length, "the fixture has no series to repeat").toBeGreaterThan(xml.length);
+    deck.file(part, twice);
+
+    const { out, zip } = await mergeDeck(await deck.generateAsync({ type: "uint8array" }));
+    const merged = await zip.file("ppt/charts/chart2.xml")!.async("string");
+    const caches = [...merged.matchAll(/<c:numCache>[\s\S]*?<\/c:numCache>/g)].map((m) =>
+      [...m[0].matchAll(/<c:v>([^<]*)<\/c:v>/g)].map((v) => v[1]),
+    );
+    expect(caches).toEqual([
+      ["1250000", "42"],
+      ["1250000", "42"],
+    ]);
+    expect(out.graphics.numbers.filled, "one cell was filled, however many series read it").toBe(1);
   });
 
   it("counts what it filled", async () => {

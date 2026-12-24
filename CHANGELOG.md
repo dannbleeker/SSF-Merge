@@ -31,8 +31,16 @@ the merge filled the cell and not the table, and Excel offered to repair the
 workbook. Both are filled now. Where two headers come out the same, or one comes
 out blank, the table is removed and the cells keep exactly what your data says.
 
+### Fixed — chart text and figures that stayed on the template's
+
+- Where several series read the same cells, every series gets the row's figure. A
+  scatter chart's series share their X values, and only the first one moved.
+- Category labels on more than one level, and data labels taken from cells
+  ("Value From Cells"), are filled on the chart. Only the data sheet was.
+
 ### Fixed — smaller things found in the same sweep
 
+- A space typed after `date:` is no longer printed: `{{Start|date: d MMM}}`.
 - When PowerPoint takes only part of the preview, the pane offers to remove the
   slides that did arrive. It used to tell you to take them back and give you
   nothing to press.

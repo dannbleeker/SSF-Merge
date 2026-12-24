@@ -500,6 +500,8 @@ export async function mergeChartNumbers(
   }
 
   const chart = await pkg.doc(chartPath);
+  /** Cells this pass has filled, for the next series that reads one. */
+  const written = new Map<Element, number>();
   let touched = false;
 
   for (const series of [...classicSeries(chart), ...modernSeries(chart)]) {
@@ -601,6 +603,16 @@ export async function mergeChartNumbers(
       const cell = doc ? cellAt(doc, address) : undefined;
       if (!cell) continue;
 
+      // Filled for an EARLIER series, so it holds a number now and no
+      // placeholder to find. Every series of a scatter chart names the same X
+      // cells, and each keeps its own cached copy of them: without this the
+      // first series moved and the rest went on plotting the template's X.
+      const already = written.get(cell);
+      if (already !== undefined) {
+        point.write(already);
+        continue;
+      }
+
       const text = stringOfCell(cell, shared);
       if (text === undefined) continue; // already a number: not ours to touch
       const hits = fieldsInText(text);
@@ -649,6 +661,7 @@ export async function mergeChartNumbers(
       }
 
       writeNumber(doc!, cell, value);
+      written.set(cell, value);
       point.write(value);
       out.filled++;
       touched = true;

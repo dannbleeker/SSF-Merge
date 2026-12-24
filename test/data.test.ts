@@ -265,6 +265,11 @@ describe("applyFormat", () => {
     expect(applyFormat("2026-03-01", "date:dd MMM yyyy")).toBe("01 Mar 2026");
   });
 
+  it("does not print a space typed after the colon", () => {
+    expect(applyFormat("2026-03-05", "date: d MMM")).toBe("5 Mar");
+    expect(applyFormat("2026-03-05", "date: ")).toBe("05-03-2026");
+  });
+
   it("keeps a date pattern that has a colon in it", () => {
     // `split(":", 2)` TRUNCATES rather than putting the remainder in the last
     // element, so everything after the second colon was dropped: a template

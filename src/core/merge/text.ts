@@ -12,7 +12,7 @@
  * spellcheck pass, so a per-node search finds nothing and silently merges
  * nothing. Every match here is computed against the paragraph's joined text.
  */
-import { A_NS, C_NS, CX_NS, SSML_NS, children, elements, xmlSafe } from "../pptx/xml.js";
+import { A_NS, C15_NS, C_NS, CX_NS, SSML_NS, children, elements, xmlSafe } from "../pptx/xml.js";
 
 /**
  * One `{{Field}}` or `{{Field|format}}`, found in a piece of text.
@@ -376,7 +376,7 @@ export function mergeDocument(doc: Document, resolve: Resolve): number {
  * merging a chart means reaching text that is not in a paragraph at all:
  *
  * - a **chart's cached strings**, the series names and category labels, which
- *   are `<c:v>` inside `<c:strCache>` or `<c:strLit>`. NOT every `<c:v>`: the
+ *   are `<c:v>` inside a cache of strings. NOT every `<c:v>`: the
  *   same element holds a chart's NUMBERS inside `<c:numCache>`, where the text
  *   has to parse as a number and a placeholder cannot go.
  * - a **workbook's shared strings**, `<si>`, which Excel splits into `<r><t>`
@@ -389,7 +389,15 @@ export function mergeDocument(doc: Document, resolve: Resolve): number {
 export function textGroups(doc: Document): Element[][] {
   const out: Element[][] = [];
   for (const paragraph of elements(doc, A_NS, "p")) out.push(runsOf(paragraph));
-  for (const cache of [...elements(doc, C_NS, "strCache"), ...elements(doc, C_NS, "strLit")]) {
+  // The last two are the same text under other names: category labels on more
+  // than one level, and data labels taken from cells ("Value From Cells").
+  // Missed, the workbook merged and the chart went on drawing `{{Region}}`.
+  for (const cache of [
+    ...elements(doc, C_NS, "strCache"),
+    ...elements(doc, C_NS, "strLit"),
+    ...elements(doc, C_NS, "multiLvlStrCache"),
+    ...elements(doc, C15_NS, "dlblRangeCache"),
+  ]) {
     for (const v of elements(cache, C_NS, "v")) out.push([v]);
   }
   // A series name written literally rather than referenced: `<c:tx><c:v>`.
