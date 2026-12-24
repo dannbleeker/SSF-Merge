@@ -18,6 +18,7 @@ import {
 import { inspectBlock, runMerge, undoMerge, type MergeOutcome } from "../office/merge.js";
 import { nextSweepOffer } from "../host/undo.js";
 import { readable } from "../host/errors.js";
+import { BUDGET } from "../host/timeout.js";
 import { clearCrumb, dropCrumb, readCrumb } from "./crumb.js";
 import { blockDrafted, blockMoved, dataChanged } from "./transitions.js";
 import type { EmptyPolicy } from "../core/merge/resolve.js";
@@ -688,14 +689,20 @@ async function takeImages(files: FileList | null): Promise<void> {
  * merge and wrong for a chip the user presses six times in a row — the screen
  * would flicker through "Reading the slides…" on every one. This only stops the
  * same press arriving twice.
+ *
+ * It holds WHEN, and lets go after `BUDGET.read`. The call itself is not bounded
+ * (see `insertTextAtCursor`), so on a host that never answers a plain flag
+ * stayed set and every chip was dead for the session, which IS silence.
  */
-let inserting = false;
+let insertingSince: number | undefined;
 
 async function insertField(column: string): Promise<void> {
   // A host call is out. Its answer is about to be written into this state, and
   // an insert would be reported against a screen that is about to change.
-  if (state.running || inserting) return;
-  inserting = true;
+  if (state.running) return;
+  const pressed = Date.now();
+  if (insertingSince !== undefined && pressed - insertingSince < BUDGET.read) return;
+  insertingSince = pressed;
   // The IMAGE form for an image column, so the chip and the token agree.
   const token = fieldToken(column, pictureColumns(state).includes(column) ? "image" : undefined);
   try {
@@ -718,7 +725,8 @@ async function insertField(column: string): Promise<void> {
         : `PowerPoint would not type it in, and the clipboard was refused too. Type ${token} onto the slide by hand. (${done.why})`,
     };
   } finally {
-    inserting = false;
+    // Only its own: a late answer must not open the door behind a newer press.
+    if (insertingSince === pressed) insertingSince = undefined;
     draw();
   }
 }
@@ -1017,6 +1025,7 @@ async function merge(): Promise<void> {
               deckAtStart: before,
               changedSinceMerge: state.images === sentImages ? undefined : true,
               undoWithdrawn: undefined,
+              recovered: undefined,
             }
           : {}),
         notice:
@@ -1069,7 +1078,7 @@ async function preview(): Promise<void> {
   if (!block || !preview) return;
   await duringRun(
     "preview",
-    { entering: { notice: undefined }, whenItRaises: (e) => `The preview did not run: ${readable(e)}` },
+    { entering: { notice: undefined }, whenItRaises: (e) => `The preview did not finish: ${readable(e)}` },
     async () => {
       const outcome = await runMerge({
         from: block.from,
@@ -1085,8 +1094,16 @@ async function preview(): Promise<void> {
         // shows a photo, which is a preview of something nobody is going to get.
         ...(state.images ? { images: state.images } : {}),
       });
-      if (!outcome.ok || outcome.added === 0) {
-        state = { ...state, notice: outcome.detail };
+      // On `added` and `accountable`, not on `ok`, as the merge step does. A
+      // partial insert answers `ok: false` with slides in the deck and a
+      // sentence telling the user to take them back, and this returned there:
+      // no card, no button, and a second press put more of them on top.
+      if (outcome.added === 0 || (!outcome.ok && !outcome.accountable)) {
+        state = {
+          ...state,
+          deckSize: (outcome.landedAfter ?? outcome.deckAtStart) + outcome.added,
+          notice: outcome.detail,
+        };
         return;
       }
       shown = outcome;
@@ -1117,7 +1134,7 @@ async function preview(): Promise<void> {
         ...(outcome.fields.length > 0
           ? { fields: outcome.fields, imageFields: outcome.imageFields, slideFields: outcome.slideFields }
           : {}),
-        notice: undefined,
+        notice: outcome.ok ? undefined : outcome.detail,
       };
     },
   );

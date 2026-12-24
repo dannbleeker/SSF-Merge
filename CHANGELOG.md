@@ -33,6 +33,12 @@ out blank, the table is removed and the cells keep exactly what your data says.
 
 ### Fixed — smaller things found in the same sweep
 
+- When PowerPoint takes only part of the preview, the pane offers to remove the
+  slides that did arrive. It used to tell you to take them back and give you
+  nothing to press.
+- If PowerPoint never answers when you press a column to insert it, the columns
+  can be pressed again after fifteen seconds. They used to stay dead until the
+  pane was reopened.
 - A presentation with custom shows or sections no longer leaves the merge naming
   slides that have been removed from it.
 - Choosing pictures twice in quick succession keeps both sets, and choosing them

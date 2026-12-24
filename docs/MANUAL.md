@@ -881,12 +881,14 @@ a short merge is easy to miss until somebody reads slide 141.
 removes the slides the deck actually gained, not the number the merge was
 aiming for, so there is nothing left stranded.
 
+The preview can be cut short the same way. The pane says so and still offers
+**Remove the preview**, which takes back the slides that did arrive.
+
 ## Taking a merge back
 
-After a merge lands, the pane offers **"Remove slides 13 to 732, which this
-merge added"**. It names the slides rather than saying "undo", because it is
-deleting part of your presentation and you should be able to check before
-pressing.
+After a merge lands, the pane offers **"Remove slides 13 to 732 from this
+merge"**. It names the slides rather than saying "undo", because it is deleting
+part of your presentation and you should be able to check before pressing.
 
 It works by POSITION, not by looking the slides up: a slide a run has just
 added cannot be found by id on PowerPoint for the web. The sweep is clamped so
