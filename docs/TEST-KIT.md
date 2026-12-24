@@ -194,7 +194,7 @@ placeholders filled · 2 pictures placed · 1 row skipped for a blank field*.
 
 > **If you are driving this from a script, use real key events.** It is a
 > `<select>`, and setting `.value` with a dispatched `change` moves the DOM
-> without moving React — the button goes on saying "Add 6 slides" and it looks
+> without moving the pane — the button goes on saying "Add 6 slides" and it looks
 > exactly like the forecast bug this check exists to find. `cdp-key.mjs`.
 
 **2. A semicolon-separated paste.** Take the same three rows, replace every tab

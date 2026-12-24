@@ -2,8 +2,8 @@
 /**
  * Focus an element in a CDP target and type into it with real input events.
  *
- * Setting `.value` through the native setter is the usual way to satisfy React's
- * value tracker, but this pane's Step 1 button stayed disabled afterwards — the
+ * Setting `.value` through the native setter is the usual way to fill a box from a
+ * script, but this pane's Step 1 button stayed disabled afterwards — the
  * state never moved. Real key events go through the same path a person's typing
  * does, so there is nothing left to disagree about.
  *
@@ -42,7 +42,7 @@ await new Promise((res, rej) => {
 });
 
 try {
-  // Focus, and clear whatever is there, without touching React's value directly.
+  // Focus, and clear whatever is there, without setting the value from script.
   const focused = await send("Runtime.evaluate", {
     expression: `(() => { const el = (${expr}); if (!el) return 'no element'; el.focus(); el.select && el.select(); return 'focused ' + el.tagName; })()`,
     returnByValue: true,

@@ -570,7 +570,8 @@ learn to satisfy without meaning it. The honest fix is the heading.
 
 ## Open questions for the real host
 
-Milestone zero, and nothing should be built on a guess about any of them:
+Milestone zero. All five are answered, under "What THIS host answered" above, and
+they stay listed because a host can change its mind and the probe still asks:
 
 1. Does inserting a cloned slide with a **fresh** creation id avoid the
    `InvalidArgument` of office-js#6105?

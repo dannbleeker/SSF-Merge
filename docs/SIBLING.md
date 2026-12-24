@@ -3,7 +3,8 @@
 Most of what this repo knows about the PowerPoint host was not learned here. It
 was learned by [PowerChart](https://github.com/dannbleeker/powerchart), a
 sibling add-in by the same author, over 174 real-host rounds against
-PowerPoint on the web (counted 2026-08-27). SSF Merge has run zero real merges. Every host rule in
+PowerPoint on the web (counted 2026-08-27). SSF Merge had run zero real merges
+at that point. Every host rule in
 `CLAUDE.md` is a recording from that project.
 
 That is a large and continuing debt, and it does not settle itself. This file is
@@ -105,9 +106,9 @@ is a real answer and the most common one worth writing down.
 | Every gate reads the working tree; a user downloads the RELEASE, and the two diverged for twelve days | its v0.1.0 release | **Guarded.** `scripts/release-assets.mjs` checks the attached assets against the docs. |
 | `npm audit`'s proposed remedy moved a runtime dependency back three major versions | its dependency log | **Adopted as a rule.** `docs/DEPENDENCY-ALERTS.md` step 3. |
 | One answer sheet is evidence about the host *in that minute*; the same build answers differently minutes apart | its `UNSTABLE_ANSWERS` | **Adopted as doctrine.** `docs/PROBE.md` says to run the probe twice when an answer decides something expensive. |
-| A trace line named for an outcome it is written before knowing is false on exactly the runs that matter | its `batch committed` → `batch issued` | **Pending.** Constrains the trace in the debug plan; nothing to change until that ships. |
-| A value recorded only on failures cannot discriminate | its `idleMs`, `afterAnswering` | **Pending.** Same. `withTimeout` will record on both populations. |
-| Two time series in one artefact must share one clock origin | its probe stamping 7.9s off the trace | **Pending.** Same. |
+| A trace line named for an outcome it is written before knowing is false on exactly the runs that matter | its `batch committed` → `batch issued` | **Adopted.** The run record writes `issued` before a call and `answered` after it (`src/host/timeout.ts`). |
+| A value recorded only on failures cannot discriminate | its `idleMs`, `afterAnswering` | **Adopted.** `withTimeout` names and times every call, the ones that answered included. |
+| Two time series in one artefact must share one clock origin | its probe stamping 7.9s off the trace | **Adopted.** One clock origin for the whole run, in `src/core/trace.ts`. |
 | Duplicate `<p:cNvPr id>` within a slide triggers PowerPoint's repair dialog and is invisible to schema validation | its `verify-deck.mjs` | **No exposure today, and worth stating why.** We clone whole slide parts, so ids stay unique within a slide. It becomes exposure the moment anything edits a shape tree, and it is on the list for the package self-check. |
 | `getImageAsBase64` on a freshly added slide has killed the tab five distinct ways | its rasterise rules | **No exposure.** Nothing here rasterises anything. |
 | Two `slides.add()` calls in quick succession kill PowerPoint on the web | field round | **No exposure.** This add-in never calls `slides.add`; slides arrive through one `insertSlidesFromBase64`. |
@@ -225,8 +226,8 @@ The answer landed in `CHANGELOG.md`, in `docs/PROBE.md` and in the code on
 2026-08-28. This file was the only place that still said "still open until a
 round answers it", and on 2026-09-11 it was read back as a live risk and
 reported as outstanding — a stale doc is not inert, it is an instrument that
-keeps printing its old conclusion. See `feedback_instruments_that_assert` in the
-same spirit: **an answered question has to be closed everywhere it was asked.**
+keeps printing its old conclusion. **An
+answered question has to be closed everywhere it was asked.**
 
 ### What reading it found in OUR code
 
@@ -246,8 +247,8 @@ user's deck.
 ## What we learned that PowerChart has not
 
 PowerChart is read-only by the owner's instruction, so findings that run the
-other way wait here. These are ours, from this project's three answer sheets and
-its own design work.
+other way wait here. These are ours, from this project's answer sheets and its
+own design work.
 
 - **A malformed fixture answers `InvalidArgument`, not "the scheme is wrong".**
   Our first sheet reported that the metadata scheme needed rethinking, on the

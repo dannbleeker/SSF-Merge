@@ -27,7 +27,7 @@
     --blue: #2b6cb0;
     --orange: #ed8936;
     --ink: #1a202c;
-    --grey: #6b7280;
+    --grey: #5b6672;
     --calm: #edf2f7;
     --hair: #cbd5e0;
   }
@@ -58,6 +58,7 @@
   code {
     font-family: Consolas, "Cascadia Mono", monospace;
     font-size: .95em;
+    overflow-wrap: anywhere;
     background: #fff;
     border: 1px solid var(--hair);
     border-radius: 3px;
@@ -115,8 +116,8 @@
       your deck and insert the merged slides. PowerPoint 2013 does not have it, so on an old enough
       PowerPoint the add-in installs and then tells you it cannot run. There is no way around that
       one short of a newer PowerPoint.</li>
-    <li><strong>Nothing found on the slides?</strong> The braces are probably curly quotes rather
-      than straight ones. <code>{{Name}}</code> has to be typed, not autocorrected. Retype them.</li>
+    <li><strong>Nothing found on the slides?</strong> A field needs two plain braces on each
+      side, like <code>{{Name}}</code>. One brace, or a space between the two, is not a field.</li>
     <li><strong>A placeholder still showing after a merge?</strong> That is deliberate when no column
       matches it: a field with no data stays on the slide rather than blanking out, because a slide
       that looks finished and is not is worse than one that says what is missing.</li>

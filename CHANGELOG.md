@@ -44,6 +44,10 @@ out blank, the table is removed and the cells keep exactly what your data says.
 
 - The mark for the step you are on shows on a dark system where PowerPoint
   reports no theme of its own. It was navy on near-black.
+- The grey text on the site's four pages, privacy policy included, is dark enough
+  to read comfortably, and no page scrolls sideways on a narrow phone.
+- The manual's table of picture fits shows the three fields again. They came out
+  cut in half on GitHub.
 - A space typed after `date:` is no longer printed: `{{Start|date: d MMM}}`.
 - When PowerPoint takes only part of the preview, the pane offers to remove the
   slides that did arrive. It used to tell you to take them back and give you
