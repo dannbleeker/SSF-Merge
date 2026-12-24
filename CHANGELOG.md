@@ -14,6 +14,13 @@ the pane runs in and once by the add-in, so a portrait picture could land on its
 side or upside down. It is turned once now, whichever browser it is. The
 two mirrored quarter-turns some scanners write were the wrong way round as well.
 
+### Fixed — a cell that starts with a quotation mark could take the rest of the table with it
+
+A cell such as `"Big Jim`, with a quotation mark nobody closed, swallowed every
+row below it, and `"Big" Jim` lost its quotation marks on the slide. Both arrive
+as they are in your sheet now. A cell wrapped in quotation marks from end to end
+is still read the way a .csv file means it.
+
 ### Fixed — a template with links between its slides made a deck PowerPoint had to repair
 
 If a shape or some text in your template jumped to another slide, every merged

@@ -751,7 +751,7 @@ function imageControl(doc: Document, state: PaneState): HTMLElement {
           : tally.missing.length === 0
             ? clashes
               ? `${plural(tally.wanted, "picture")} matched a file, and the clashing names above matched the same one.`
-              : `All ${plural(tally.wanted, "picture")} matched.`
+              : `${tally.wanted === 1 ? "The one picture" : `All ${tally.wanted} pictures`} matched.`
             : `${tally.matched} of ${tally.wanted} matched. Missing: ${tally.missing.slice(0, 6).join(", ")}${tally.missing.length > 6 ? `, and ${tally.missing.length - 6} more` : ""}.`,
     }),
   );
@@ -1064,7 +1064,9 @@ function rowPicker(doc: Document, state: PaneState): HTMLElement {
   const total = records ? records.rows.length : 0;
   const taken = total - includedCount(state);
   const shut =
-    taken === 0 ? `All ${plural(total, "row")} — choose which` : `${plural(taken, "row")} taken out — choose which`;
+    taken === 0
+      ? `${total === 1 ? "The one row" : `All ${total} rows`} — choose which`
+      : `${plural(taken, "row")} taken out — choose which`;
 
   return disclosure(doc, "rows", state, { shut, open: "Hide the rows" }, () => {
     // Open with nothing to list. The flag says open and there is no data to

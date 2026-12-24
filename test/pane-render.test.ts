@@ -442,6 +442,8 @@ describe("the row picker", () => {
 
   it("says how many rows there are while it is shut", () => {
     expect(paneFor(withData, "merge").querySelector('[data-action="rows"]')?.textContent).toContain("All 3 rows");
+    const one = { ...withData, records: { ...records, rows: records.rows.slice(0, 1) }, rows: 1 };
+    expect(paneFor(one, "merge").querySelector('[data-action="rows"]')?.textContent).toBe("The one row — choose which");
   });
 
   it("says how many were taken out, once some were", () => {
@@ -825,6 +827,8 @@ describe("the picture picker", () => {
   it("reports every picture matched once they are all picked", () => {
     const pane = paneFor({ ...withPhotos, images: files("ada.png", "grace.jpg") }, "data");
     expect(pane.textContent).toContain("All 2 pictures matched.");
+    const one = paneFor({ ...withPhotos, excluded: [1], images: files("ada.png") }, "data");
+    expect(one.textContent).toContain("The one picture matched.");
     expect(pane.querySelector(".images .blocked")).toBeNull();
   });
 
