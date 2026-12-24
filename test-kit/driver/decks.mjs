@@ -58,7 +58,12 @@ function socket(target) {
   });
   return {
     ws,
-    ready: new Promise((r) => ws.addEventListener("open", r)),
+    ready: new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", () => reject(new Error("the debugging socket refused the connection")), {
+        once: true,
+      });
+    }),
     send(method, params = {}) {
       const i = ++id;
       ws.send(JSON.stringify({ id: i, method, params }));

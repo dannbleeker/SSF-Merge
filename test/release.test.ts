@@ -286,6 +286,26 @@ describe("every workflow", () => {
     expect(runs.filter((r) => !/@\d+\.\d+\.\d+$/.test(r))).toEqual([]);
   });
 
+  it("leaves no token on disk where it holds the right to write", () => {
+    // `npm ci` and every script run after the checkout, and a persisted token
+    // sits in `.git/config` for all of them to read.
+    const writers = files.filter((f) => /^\s+[\w-]+: write$/m.test(withoutHashComments(read(f)) as string));
+    expect(writers).toContain(".github/workflows/release.yml");
+    expect(writers).toContain(".github/workflows/pages.yml");
+    for (const f of writers) {
+      const checkouts = (withoutHashComments(read(f)) as string).split(/actions\/checkout@\S+/).slice(1);
+      expect(checkouts.length, f).toBeGreaterThan(0);
+      for (const after of checkouts) expect(after, f).toMatch(/^\s+with:\s+persist-credentials: false/);
+    }
+  });
+
+  it("gives the right to publish the site to the job that publishes it, and no other", () => {
+    const pages = withoutHashComments(read(".github/workflows/pages.yml")) as string;
+    const [before, deploy = ""] = pages.split(/^ {2}deploy:$/m);
+    expect(before, "the gate runs every script in the repo").not.toContain(": write");
+    expect(deploy).toMatch(/pages: write\s+id-token: write/);
+  });
+
   it("finds its own issue by exact title and author, never by search rank", () => {
     const filing = files.filter((f) => read(f).includes("gh issue comment"));
     expect(filing.length).toBeGreaterThan(1);

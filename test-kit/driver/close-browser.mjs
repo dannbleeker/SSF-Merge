@@ -44,7 +44,10 @@ try {
 }
 
 const ws = new WebSocket(endpoint);
-await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+await new Promise((resolve, reject) => {
+  ws.addEventListener("open", resolve, { once: true });
+  ws.addEventListener("error", () => reject(new Error("the debugging socket refused the connection")), { once: true });
+});
 ws.send(JSON.stringify({ id: 1, method: "Browser.close" }));
 
 // It answers by going away, so waiting for a reply would hang. Wait for the

@@ -8,10 +8,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Read-only here. The gate runs every test and build script there is, and none
+# of them has any business holding the right to publish the site.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -41,6 +41,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -82,12 +84,18 @@ jobs:
 
   deploy:
     needs: gate
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           # From .nvmrc, like CI. The version lived in two places and they were

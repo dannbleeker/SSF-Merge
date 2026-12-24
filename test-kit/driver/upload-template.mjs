@@ -44,6 +44,9 @@ const name = file.split(/[\\/]/).pop();
 await page
   .waitForFunction((n) => document.body.innerText.includes(n), name, { timeout: 120_000 })
   .then(() => console.log(`UPLOADED: ${name} is listed in the folder`))
-  .catch(() => console.log(`the row for ${name} did not appear within 120s`));
+  .catch(() => {
+    console.error(`the row for ${name} did not appear within 120s`);
+    process.exitCode = 1;
+  });
 
 await browser.close();

@@ -328,7 +328,9 @@ that lies is caught by `jszip`, and only once it has been inflated.
 The release job holds `contents: write`, left that token in `.git/config`, and
 ran `npx --yes office-addin-manifest`, which is whatever was published last. The
 version is pinned, in CI too, and the token is not persisted. A test holds every
-workflow to a pinned `npx`.
+workflow to a pinned `npx`. The site's own deploy had a smaller version of this:
+its test job held the right to publish. Only the deploying job does now, and no
+workflow that can write anything leaves its token on disk.
 
 ### Four — a workflow could write to somebody else's issue, fixed
 
