@@ -836,6 +836,30 @@ describe("which sheet the formula names", () => {
     expect(out.graphics.numbers.unreadable, "and the run says so").toBeGreaterThan(0);
   });
 
+  it("reads a series the chart's filter hides, whose range is not in <c:f>", async () => {
+    const deck = await JSZip.loadAsync(
+      await makeDeck([
+        {
+          paragraphs: [["{{Name}}"]],
+          chart: { categories: ["{{Name}}", "Other"], workbook: ["{{Name}}"], values: ["{{Revenue}}", "42"] },
+        },
+      ]),
+    );
+    const part = "ppt/charts/chart1.xml";
+    const xml = await deck.file(part)!.async("string");
+    const hidden = xml.replace(
+      "<c:f>Sheet1!$B$2:$B$3</c:f>",
+      () =>
+        `<c:extLst><c:ext uri="{02D57815-91ED-43cb-92C2-25804820EDAC}">` +
+        `<c15:formulaRef xmlns:c15="http://schemas.microsoft.com/office/drawing/2012/chart">` +
+        `<c15:sqref>Sheet1!$B$2:$B$3</c15:sqref></c15:formulaRef></c:ext></c:extLst>`,
+    );
+    expect(hidden, "the fixture's range moved").not.toBe(xml);
+    deck.file(part, hidden);
+    const { out } = await mergeDeck(await deck.generateAsync({ type: "uint8array" }));
+    expect(out.graphics.numbers).toMatchObject({ unreadable: 0, filled: 1 });
+  });
+
   it("counts a series whose range it cannot read, rather than passing over it", async () => {
     /**
      * A chart may point at a DEFINED NAME — `ChartData` — instead of a cell

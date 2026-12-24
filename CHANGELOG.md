@@ -37,6 +37,8 @@ out blank, the table is removed and the cells keep exactly what your data says.
   scatter chart's series share their X values, and only the first one moved.
 - Category labels on more than one level, and data labels taken from cells
   ("Value From Cells"), are filled on the chart. Only the data sheet was.
+- A series hidden with the chart's own filter is filled like the rest. It was
+  reported as data that could not be read.
 
 ### Fixed — smaller things found in the same sweep
 

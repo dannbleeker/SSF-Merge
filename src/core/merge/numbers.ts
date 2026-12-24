@@ -28,7 +28,7 @@
  */
 import JSZip from "jszip";
 import type { Pkg } from "../pptx/pkg.js";
-import { C_NS, CX_NS, SSML_NS, children, elements, parseXml, serializeXml } from "../pptx/xml.js";
+import { C15_NS, C_NS, CX_NS, SSML_NS, children, elements, parseXml, serializeXml } from "../pptx/xml.js";
 import { sheetNamed, withinInflatedBudget, workbookParts } from "./workbook.js";
 import { numericValue } from "../data/format.js";
 import { fieldsInText, type Resolve } from "./text.js";
@@ -378,7 +378,11 @@ function classicSeries(chart: Document): CachedSeries[] {
     const cache = elements(ref, C_NS, "numCache")[0];
     if (!cache) continue;
     out.push({
-      formula: elements(ref, C_NS, "f")[0]?.textContent ?? "",
+      // A series somebody HID with the chart's filter keeps its cache and moves
+      // its range to `<c15:formulaRef><c15:sqref>`, with no `<c:f>` left. Read
+      // as "no range", it was reported as data that could not be read, about a
+      // series nobody can see.
+      formula: (elements(ref, C_NS, "f")[0] ?? elements(ref, C15_NS, "sqref")[0])?.textContent ?? "",
       points: elements(cache, C_NS, "pt").map((pt) => ({
         idx: Number(pt.getAttribute("idx") ?? "-1"),
         write: (value) => {
