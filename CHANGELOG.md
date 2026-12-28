@@ -7,6 +7,12 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed — the project is built and tested on Node 26
+
+Moved from Node 22, whose support ends in April 2027. Node 22.22.2 or later and
+24.15 or later still install. For contributors only; the add-in itself does not
+change.
+
 ### Fixed — phone photos could come out turned the wrong way
 
 A photo that a phone stores on its side was turned twice, once by the browser

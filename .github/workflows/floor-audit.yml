@@ -41,7 +41,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      # npm 11, not the npm 10 that ships with Node 22. The scratch tree pins
+      # npm 11, named rather than left to the Node in .nvmrc: Node 22 shipped
+      # npm 10, Node 26 ships 11. The scratch tree pins
       # vitest at its floor while its companions have moved on, and npm 10's
       # resolver crashes on that peer set — `Cannot read properties of null
       # (reading 'edgesOut')`, first seen 2026-09-28, three days after vitest
