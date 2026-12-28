@@ -23,8 +23,8 @@ updates:
       dev-tooling:
         dependency-type: development
         update-types:
-          - "version-update:semver-minor"
-          - "version-update:semver-patch"
+          - minor
+          - patch
     ignore:
       # @types/node's major tracks the Node major it describes, and this repo
       # pins Node 26 in .nvmrc, which every workflow reads (moved from 22 on
