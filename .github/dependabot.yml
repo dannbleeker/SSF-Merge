@@ -27,12 +27,12 @@ updates:
           - "version-update:semver-patch"
     ignore:
       # @types/node's major tracks the Node major it describes, and this repo
-      # pins Node 22 in two places: .nvmrc, which every workflow reads, and the
-      # engines field. Types ahead of the runtime are the dangerous direction — they
+      # pins Node 26 in .nvmrc, which every workflow reads (moved from 22 on
+      # 2026-12-28; `engines` still admits 22 and 24). Types ahead of the runtime are the dangerous direction — they
       # typecheck an API the runtime may not have, so the failure lands at run
       # time with a green build behind it.
       #
-      # Honest limit on that claim: when Dependabot proposed 22 -> 26, the whole
+      # Honest limit on that claim: when Dependabot proposed 22 -> 26 in August, the whole
       # gate passed under the newer types and five candidate Node-26 APIs all
       # turned out to exist in Node 22.22 as well. No break was reproduced. The
       # major is pinned because the alignment is free and the risk is
